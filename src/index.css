@@ -267,6 +267,89 @@
   transform: translateY(-1px) scale(0.99);
 }
 
+/* Interactive Ferris wheel (Jhula) rotation with upright counter-rotating gondolas */
+@keyframes wheelRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gondolaCounterRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.mela-wheel {
+  animation: wheelRotate 28s linear infinite;
+}
+
+.mela-gondola {
+  animation: gondolaCounterRotate 28s linear infinite;
+}
+
+.mela-wheel-fast {
+  animation-duration: 7.5s !important;
+}
+
+/* Warm twinkling string lights (Jhalar) */
+@keyframes bulbTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.mela-bulb-a {
+  animation: bulbTwinkle 2.1s ease-in-out infinite;
+}
+
+.mela-bulb-b {
+  animation: bulbTwinkle 2.1s ease-in-out 1.05s infinite;
+}
+
+/* Floating golden sky lanterns */
+@keyframes lanternFloat {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+    opacity: 0.15;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(10px, -28px, 0) rotate(4deg);
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(-6px, -62px, 0) rotate(-2deg);
+    opacity: 0;
+  }
+}
+
+.mela-lantern-1 {
+  animation: lanternFloat 9.5s ease-in-out infinite;
+}
+
+.mela-lantern-2 {
+  animation: lanternFloat 11.5s ease-in-out 3s infinite;
+}
+
+.mela-lantern-3 {
+  animation: lanternFloat 13s ease-in-out 5.5s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scroll-reveal {
     opacity: 1 !important;
@@ -278,6 +361,13 @@
   .hero-card-enter,
   .card-enter,
   .hero-mandala,
+  .mela-wheel,
+  .mela-gondola,
+  .mela-bulb-a,
+  .mela-bulb-b,
+  .mela-lantern-1,
+  .mela-lantern-2,
+  .mela-lantern-3,
   .mela-marquee-track,
   .scroll-cue-bounce,
   .btn-gold-shimmer::after {

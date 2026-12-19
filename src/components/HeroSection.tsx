@@ -1,4 +1,5 @@
-import { ArrowDownRight, Calendar, ChevronDown, ExternalLink, FileText, FolderOpen, MapPin } from 'lucide-react';
+import { useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { ArrowDownRight, Calendar, ChevronDown, ExternalLink, FileText, FolderOpen, MapPin, Sparkles } from 'lucide-react';
 import {
   RAIPUR_COMPETITIONS,
   RAIPUR_CULTURAL_EVENINGS,
@@ -16,6 +17,7 @@ import {
 import type { Edition, Language } from './Header';
 import { ScrollReveal } from './ScrollReveal';
 import { AnimatedCounter } from './AnimatedCounter';
+import { MelaVibesBackdrop, type MelaFireworksHandle } from './MelaVibesBackdrop';
 
 interface HeroSectionProps {
   lang: Language;
@@ -67,6 +69,32 @@ export function HeroSection({
   onOpenBrochureIndex,
 }: HeroSectionProps) {
   const day1HasUrl = isValidExternalUrl(day1Album.driveUrl);
+  const fireworksRef = useRef<MelaFireworksHandle | null>(null);
+  const [fastWheel, setFastWheel] = useState(false);
+  const fastTimerRef = useRef<number | null>(null);
+
+  const triggerFestiveBurst = () => {
+    fireworksRef.current?.launchSalvo();
+    setFastWheel(true);
+    if (fastTimerRef.current !== null) {
+      window.clearTimeout(fastTimerRef.current);
+    }
+    fastTimerRef.current = window.setTimeout(() => {
+      setFastWheel(false);
+      fastTimerRef.current = null;
+    }, 4500);
+  };
+
+  const handleHeroClick = (e: MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('button, a, nav')) return;
+    fireworksRef.current?.burstAtClientPoint(e.clientX, e.clientY);
+  };
+
+  const handleHeroPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' && e.buttons === 0 && !e.isPrimary) return;
+    fireworksRef.current?.trailAtClientPoint(e.clientX, e.clientY);
+  };
 
   const stats = [
     {
@@ -103,30 +131,13 @@ export function HeroSection({
     <section id="top" className="border-b-2 border-gold/60 bg-ivory">
       <DiamondBorderStrip />
 
-      {/* Rich Festive Royal Crimson Hero Band */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#9B1F1B] via-[#7B1615] to-[#4A0D0E] text-ivory">
-        {/* Subtle Rotating Golden Mandala Backdrop */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 260 260"
-          className="hero-mandala pointer-events-none absolute -top-24 -right-24 sm:-top-28 sm:-right-20 w-[260px] h-[260px] sm:w-[380px] sm:h-[380px] text-gold/[0.11]"
-          fill="none"
-        >
-          <circle cx="130" cy="130" r="122" stroke="currentColor" strokeWidth="1.2" strokeDasharray="6 6" />
-          <circle cx="130" cy="130" r="98" stroke="currentColor" strokeWidth="1" />
-          <circle cx="130" cy="130" r="72" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 5" />
-          <circle cx="130" cy="130" r="46" stroke="currentColor" strokeWidth="1" />
-          {Array.from({ length: 12 }).map((_, i) => (
-            <g key={i} transform={`rotate(${i * 30} 130 130)`}>
-              <path
-                d="M130 14 Q142 36 130 58 Q118 36 130 14 Z"
-                stroke="currentColor"
-                strokeWidth="1.2"
-              />
-              <circle cx="130" cy="13" r="2.2" fill="currentColor" />
-            </g>
-          ))}
-        </svg>
+      {/* Rich Festive Royal Crimson Hero Band with Interactive Crackers & Ferris Wheel */}
+      <div
+        onClick={handleHeroClick}
+        onPointerMove={handleHeroPointerMove}
+        className="relative overflow-hidden bg-gradient-to-br from-[#8F1B18] via-[#6D1313] to-[#410A0B] text-ivory cursor-crosshair"
+      >
+        <MelaVibesBackdrop ref={fireworksRef} fastWheel={fastWheel} />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 sm:pt-7 sm:pb-12 lg:pt-10 lg:pb-14">
           {/* Single-row Edition & Language Toolbar */}
@@ -213,7 +224,7 @@ export function HeroSection({
                   </p>
 
                   <h1
-                    className="hero-stagger mt-2.5 sm:mt-4 font-display font-extrabold text-[34px] sm:text-5xl lg:text-6xl leading-[1.15] text-ivory"
+                    className="hero-stagger mt-2.5 sm:mt-4 font-display font-extrabold text-[34px] sm:text-5xl lg:text-6xl leading-[1.15] text-ivory [text-shadow:0_2px_18px_rgba(38,5,5,0.78)]"
                     style={{ animationDelay: '120ms' }}
                   >
                     {lang === 'hi' ? (
@@ -293,14 +304,25 @@ export function HeroSection({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => onOpenBrochureIndex(0)}
-                    className="inline-flex items-center justify-center sm:justify-start gap-2 py-2.5 sm:py-2 min-h-[44px] text-sm font-bold text-gold underline underline-offset-4 decoration-gold/60 hover:text-ivory active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4 shrink-0" />
-                    {lang === 'hi' ? 'डिजिटल आमंत्रण पत्रक' : 'Digital Invitation Sheets'}
-                  </button>
+                  <div className="flex items-center justify-center sm:justify-start gap-4 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => onOpenBrochureIndex(0)}
+                      className="inline-flex items-center justify-center sm:justify-start gap-2 py-2.5 sm:py-2 min-h-[44px] text-sm font-bold text-gold underline underline-offset-4 decoration-gold/60 hover:text-ivory active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 shrink-0" />
+                      {lang === 'hi' ? 'डिजिटल आमंत्रण पत्रक' : 'Digital Invitation Sheets'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={triggerFestiveBurst}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-bold text-[#FFE7A3] bg-black/30 hover:bg-gold hover:text-[#3A0C0C] border border-gold/55 rounded-full transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      {lang === 'hi' ? 'पटाखे एवं झूला' : 'Crackers & Spin'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Compact Mobile Quick-Jump Row */}
