@@ -1,0 +1,6 @@
+{
+  "name": "स्वदेशी मेला — रायपुर 2026",
+  "description": "Swadeshi Mela Raipur 2026 official program portal featuring cultural evenings, competitions, invited dignitaries, symposiums, organizing committee, brochure archive, and Bilaspur edition switch.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
