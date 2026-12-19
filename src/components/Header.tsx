@@ -17,7 +17,6 @@ const NAV_ITEMS = [
   { id: 'cultural', labelHi: 'कार्यक्रम', labelEn: 'Schedule' },
   { id: 'competitions', labelHi: 'प्रतियोगिताएँ', labelEn: 'Competitions' },
   { id: 'guests', labelHi: 'अतिथिगण', labelEn: 'Guests' },
-  { id: 'committee', labelHi: 'समिति', labelEn: 'Committee' },
 ];
 
 export function Header({ lang, edition, day1DriveUrl, onSelectEdition }: HeaderProps) {

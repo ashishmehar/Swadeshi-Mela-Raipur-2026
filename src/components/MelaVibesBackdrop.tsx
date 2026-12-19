@@ -366,8 +366,8 @@ export const MelaVibesBackdrop = forwardRef<MelaFireworksHandle, { fastWheel: bo
         {/* Iconic Rotating Giant Wheel (बड़ा झूला) — Positioned VISIBLE in First Mobile Screen */}
         <svg
           viewBox="0 0 280 300"
-          className={`absolute top-[74px] -right-[62px] w-[250px] sm:top-[64px] sm:-right-[28px] sm:w-[310px] lg:top-auto lg:bottom-0 lg:right-[36%] lg:w-[340px] h-auto transition-opacity duration-500 ${
-            fastWheel ? 'opacity-[0.82]' : 'opacity-[0.58] sm:opacity-[0.65]'
+          className={`absolute top-[42px] -right-[62px] w-[235px] sm:top-[56px] sm:-right-[28px] sm:w-[300px] lg:top-auto lg:bottom-0 lg:right-[36%] lg:w-[340px] h-auto transition-opacity duration-500 ${
+            fastWheel ? 'opacity-[0.72]' : 'opacity-[0.44] sm:opacity-[0.58]'
           }`}
           fill="none"
         >

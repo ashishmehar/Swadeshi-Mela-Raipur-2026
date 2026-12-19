@@ -38,6 +38,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightEn: 'Musical Feature on Dattopant Thengadi · Jai Durga Pandwani Samiti',
     driveUrl: 'https://drive.google.com/drive/folders/17JRtV5ocpCDC404EvItOYKd8ad8EfExC?usp=sharing',
   },
+  {
+    id: 'day-2',
+    dayNumber: 2,
+    titleHi: 'दिन 2 — स्टार नाईट एवं प्रतियोगिताएँ',
+    titleEn: 'Day 2 — Star Night & Contests',
+    dateLabel: '19/12/2026',
+    dayNameHi: 'शनिवार',
+    dayNameEn: 'Saturday',
+    highlightHi: 'स्टार नाईट (श्री अनुराग शर्मा) · उड़िया समाज · व्यंजन एवं युगल जोड़ी प्रतियोगिता',
+    highlightEn: 'Star Night (Anurag Sharma) · Odia Samaj · Culinary & Couple Contest',
+    driveUrl: 'https://drive.google.com/drive/folders/1XLYrCg2-GIj2zI9Rckoi90zJEiVAvuxg?usp=sharing',
+  },
 ];
 
 /*

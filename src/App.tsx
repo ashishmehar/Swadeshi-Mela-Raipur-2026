@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BilaspurSection } from './components/BilaspurSection';
-import { BrochureLightbox } from './components/BrochureLightbox';
-import { BrochureSection } from './components/BrochureSection';
-import { CommitteeSection } from './components/CommitteeSection';
 import { CompetitionsSection } from './components/CompetitionsSection';
 import { CulturalSection } from './components/CulturalSection';
 import { DailyPhotosSection } from './components/DailyPhotosSection';
@@ -20,7 +17,6 @@ import { RAIPUR_META } from './data/raipurData';
 export default function App() {
   const [edition, setEdition] = useState<Edition>('raipur');
   const [lang, setLang] = useState<Language>('hi');
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
@@ -86,17 +82,11 @@ export default function App() {
               liveAlbumCount={liveAlbumCount}
               onSelectEdition={setEdition}
               onToggleLanguage={setLang}
-              onOpenBrochureIndex={(idx) => setLightboxIndex(idx)}
             />
             <DailyPhotosSection lang={lang} albums={albums} />
             <CulturalSection lang={lang} />
             <CompetitionsSection lang={lang} />
             <GuestsSection lang={lang} />
-            <CommitteeSection lang={lang} />
-            <BrochureSection
-              lang={lang}
-              onOpenBrochureIndex={(idx) => setLightboxIndex(idx)}
-            />
             <FaqSection lang={lang} />
           </>
         ) : (
@@ -114,71 +104,81 @@ export default function App() {
       {edition === 'raipur' && (
         <footer className="bg-maroon-deep text-ivory">
           <div className="mela-border-strip w-full opacity-75" aria-hidden="true" />
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div>
-              <p className="font-display text-2xl text-ivory">
-                {lang === 'hi' ? RAIPUR_META.titleHi : RAIPUR_META.titleEn}
-              </p>
-              <p className="mt-1 text-xs text-ivory/80 tabular-nums">
-                {lang === 'hi'
-                  ? `${RAIPUR_META.organizerHi} · ${RAIPUR_META.dateRangeHi}`
-                  : `${RAIPUR_META.organizerEn} · ${RAIPUR_META.dateRangeEn}`}
-              </p>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+              <div>
+                <p className="font-display text-2xl text-ivory">
+                  {lang === 'hi' ? RAIPUR_META.titleHi : RAIPUR_META.titleEn}
+                </p>
+                <p className="mt-1 text-xs text-ivory/80 tabular-nums">
+                  {lang === 'hi'
+                    ? `${RAIPUR_META.organizerHi} · ${RAIPUR_META.dateRangeHi}`
+                    : `${RAIPUR_META.organizerEn} · ${RAIPUR_META.dateRangeEn}`}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-ivory/85">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEdition('raipur');
+                    window.setTimeout(() => {
+                      document
+                        .getElementById('photos')
+                        ?.scrollIntoView({ behavior: 'smooth' });
+                    }, 40);
+                  }}
+                  className="hover:text-ivory underline underline-offset-4 cursor-pointer"
+                >
+                  {lang === 'hi' ? 'दैनिक फ़ोटो गैलरी' : 'Daily Photos'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEdition('raipur');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="hover:text-ivory underline underline-offset-4 cursor-pointer"
+                >
+                  {lang === 'hi' ? 'रायपुर (मुख्य)' : 'Raipur (Main)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEdition('bilaspur');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="hover:text-ivory underline underline-offset-4 cursor-pointer"
+                >
+                  {lang === 'hi' ? 'बिलासपुर संस्करण' : 'Bilaspur Edition'}
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-ivory/85">
-              <button
-                type="button"
-                onClick={() => {
-                  setEdition('raipur');
-                  window.setTimeout(() => {
-                    document
-                      .getElementById('photos')
-                      ?.scrollIntoView({ behavior: 'smooth' });
-                  }, 40);
-                }}
-                className="hover:text-ivory underline underline-offset-4 cursor-pointer"
+            <div className="pt-5 border-t border-ivory/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-ivory/80">
+              <p>
+                {lang === 'hi' ? 'निर्माता: ' : 'Credits: '}
+                <a
+                  href="https://developerbilaspur.in"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gold font-bold hover:underline underline-offset-4"
+                >
+                  Developer Bilaspur
+                </a>
+                <span className="mx-2 text-ivory/40">·</span>
+                <span className="font-bold text-ivory">Ashish Mehar</span>
+              </p>
+              <a
+                href="mailto:me@ashishmehar.in"
+                className="text-gold hover:text-ivory underline underline-offset-4 font-medium"
               >
-                {lang === 'hi' ? 'दैनिक फ़ोटो गैलरी' : 'Daily Photos'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEdition('raipur');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="hover:text-ivory underline underline-offset-4 cursor-pointer"
-              >
-                {lang === 'hi' ? 'रायपुर (मुख्य)' : 'Raipur (Main)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEdition('bilaspur');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="hover:text-ivory underline underline-offset-4 cursor-pointer"
-              >
-                {lang === 'hi' ? 'बिलासपुर संस्करण' : 'Bilaspur Edition'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setLightboxIndex(0)}
-                className="hover:text-ivory underline underline-offset-4 cursor-pointer"
-              >
-                {lang === 'hi' ? 'डिजिटल पत्रक' : 'Digital Sheets'}
-              </button>
+                me@ashishmehar.in
+              </a>
             </div>
           </div>
         </footer>
       )}
-
-      <BrochureLightbox
-        lang={lang}
-        index={lightboxIndex}
-        onClose={() => setLightboxIndex(null)}
-        onChangeIndex={(next) => setLightboxIndex(next)}
-      />
 
       <ScrollToTopButton
         label={lang === 'hi' ? 'शीर्ष पर जाएँ' : 'Back to top'}

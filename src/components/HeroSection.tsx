@@ -1,5 +1,5 @@
 import { useRef, useState, type MouseEvent, type PointerEvent } from 'react';
-import { ArrowDownRight, Calendar, ChevronDown, ExternalLink, FileText, FolderOpen, MapPin, Sparkles } from 'lucide-react';
+import { ArrowDownRight, Calendar, ChevronDown, ExternalLink, FolderOpen, MapPin, Sparkles } from 'lucide-react';
 import {
   RAIPUR_COMPETITIONS,
   RAIPUR_CULTURAL_EVENINGS,
@@ -26,7 +26,6 @@ interface HeroSectionProps {
   liveAlbumCount: number;
   onSelectEdition: (edition: Edition) => void;
   onToggleLanguage: (lang: Language) => void;
-  onOpenBrochureIndex: (index: number) => void;
 }
 
 const QUICK_LINKS = [
@@ -34,7 +33,6 @@ const QUICK_LINKS = [
   { id: 'cultural', labelHi: 'कार्यक्रम', labelEn: 'Events' },
   { id: 'competitions', labelHi: 'प्रतियोगिताएँ', labelEn: 'Contests' },
   { id: 'guests', labelHi: 'अतिथिगण', labelEn: 'Guests' },
-  { id: 'committee', labelHi: 'समिति', labelEn: 'Committee' },
 ];
 
 const MARQUEE_HI = [
@@ -66,7 +64,6 @@ export function HeroSection({
   liveAlbumCount,
   onSelectEdition,
   onToggleLanguage,
-  onOpenBrochureIndex,
 }: HeroSectionProps) {
   const day1HasUrl = isValidExternalUrl(day1Album.driveUrl);
   const fireworksRef = useRef<MelaFireworksHandle | null>(null);
@@ -251,7 +248,7 @@ export function HeroSection({
 
                   {/* Bold High-Contrast Venue, Dates & Free Entry Info Block */}
                   <div
-                    className="hero-stagger mt-4 pt-3.5 border-t border-ivory/20 grid sm:grid-cols-2 gap-2.5 text-xs sm:text-sm font-semibold text-ivory"
+                    className="hero-stagger mt-4 pt-3.5 border-t border-ivory/20 grid sm:grid-cols-2 gap-2.5 text-xs sm:text-sm font-semibold text-ivory [text-shadow:0_2px_10px_rgba(38,5,5,0.92)]"
                     style={{ animationDelay: '260ms' }}
                   >
                     <p className="flex items-start gap-2 tabular-nums">
@@ -304,25 +301,14 @@ export function HeroSection({
                     </button>
                   )}
 
-                  <div className="flex items-center justify-center sm:justify-start gap-4 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => onOpenBrochureIndex(0)}
-                      className="inline-flex items-center justify-center sm:justify-start gap-2 py-2.5 sm:py-2 min-h-[44px] text-sm font-bold text-gold underline underline-offset-4 decoration-gold/60 hover:text-ivory active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <FileText className="w-4 h-4 shrink-0" />
-                      {lang === 'hi' ? 'डिजिटल आमंत्रण पत्रक' : 'Digital Invitation Sheets'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={triggerFestiveBurst}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-bold text-[#FFE7A3] bg-black/30 hover:bg-gold hover:text-[#3A0C0C] border border-gold/55 rounded-full transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      {lang === 'hi' ? 'पटाखे एवं झूला' : 'Crackers & Spin'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={triggerFestiveBurst}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-bold text-[#FFE7A3] bg-black/30 hover:bg-gold hover:text-[#3A0C0C] border border-gold/55 rounded-full transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    {lang === 'hi' ? 'पटाखे एवं झूला' : 'Crackers & Spin'}
+                  </button>
                 </div>
 
                 {/* Compact Mobile Quick-Jump Row */}
