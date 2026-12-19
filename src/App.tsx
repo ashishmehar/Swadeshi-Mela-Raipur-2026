@@ -78,7 +78,6 @@ export default function App() {
             <HeroSection
               lang={lang}
               edition={edition}
-              day1Album={albums[0]}
               liveAlbumCount={liveAlbumCount}
               onSelectEdition={setEdition}
               onToggleLanguage={setLang}

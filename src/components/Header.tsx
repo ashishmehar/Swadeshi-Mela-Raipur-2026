@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Mail, Menu, X } from 'lucide-react';
 import { ScrollProgressBar } from './ScrollProgressBar';
 
 export type Language = 'hi' | 'en';
@@ -65,7 +65,27 @@ export function Header({ lang, edition, day1DriveUrl, onSelectEdition }: HeaderP
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-ivory/95 backdrop-blur-sm border-b-2 border-gold/70">
+    <>
+      <div className="bg-maroon-deep text-ivory border-b border-gold/40">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-1.5 flex items-center justify-center text-center text-[11px] sm:text-xs font-medium leading-snug">
+          <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
+            <Mail className="w-3.5 h-3.5 text-gold shrink-0" aria-hidden="true" />
+            <span>
+              {lang === 'hi'
+                ? 'वेबसाइट डेवलपर एवं एडिटर · अपडेट या सुधार हेतु:'
+                : 'Developer & Editor · For updates or corrections:'}
+            </span>
+            <a
+              href="mailto:me@ashishmehar.in"
+              className="text-gold font-bold hover:text-ivory underline underline-offset-2 whitespace-nowrap transition-colors"
+            >
+              me@ashishmehar.in
+            </a>
+          </span>
+        </div>
+      </div>
+
+      <header className="sticky top-0 z-40 bg-ivory/95 backdrop-blur-sm border-b-2 border-gold/70">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-6 sm:gap-8">
         {/* Zone 1: Single text element wordmark */}
         <a
@@ -172,5 +192,6 @@ export function Header({ lang, edition, day1DriveUrl, onSelectEdition }: HeaderP
       )}
       <ScrollProgressBar />
     </header>
+    </>
   );
 }
