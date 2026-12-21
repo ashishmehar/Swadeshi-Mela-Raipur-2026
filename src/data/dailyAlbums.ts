@@ -50,6 +50,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightEn: 'Star Night (Anurag Sharma) · Odia Samaj · Culinary & Couple Contest',
     driveUrl: 'https://drive.google.com/drive/folders/1XLYrCg2-GIj2zI9Rckoi90zJEiVAvuxg?usp=sharing',
   },
+  {
+    id: 'day-3',
+    dayNumber: 3,
+    titleHi: 'दिन 3 — रंग सरोवर लोकमंच',
+    titleEn: 'Day 3 — Rang Sarovar Lokmanch',
+    dateLabel: '20/12/2026',
+    dayNameHi: 'रविवार',
+    dayNameEn: 'Sunday',
+    highlightHi: 'रंग सरोवर - लोकमंच (श्री भूपेन्द्र साहू) · पंजाबी समाज · रंग भरो, चित्रकला एवं शिशु वेशभूषा प्रतियोगिता',
+    highlightEn: 'Rang Sarovar Lokmanch (Bhupendra Sahu) · Punjabi Samaj · Coloring, Drawing & Kids Fancy Dress',
+    driveUrl: 'https://drive.google.com/drive/folders/1KX7bJsKONMt1YfOgWseGsPRu4PU8b-Rl?usp=sharing',
+  },
 ];
 
 /*
