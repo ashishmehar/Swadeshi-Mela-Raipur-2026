@@ -62,6 +62,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightEn: 'Rang Sarovar Lokmanch (Bhupendra Sahu) · Punjabi Samaj · Coloring, Drawing & Kids Fancy Dress',
     driveUrl: 'https://drive.google.com/drive/folders/1KX7bJsKONMt1YfOgWseGsPRu4PU8b-Rl?usp=sharing',
   },
+  {
+    id: 'day-4',
+    dayNumber: 4,
+    titleHi: 'दिन 4 — एकल नृत्य एवं भरथरी गायन',
+    titleEn: 'Day 4 — Solo Dance & Bharthari Singing',
+    dateLabel: '21/12/2026',
+    dayNameHi: 'सोमवार',
+    dayNameEn: 'Monday',
+    highlightHi: 'भरथरी गायन (श्रीमती अरुणिमा शर्मा) · एकल नृत्य · बंगाली समाज · मेहंदी एवं कलश सजाओ · परिसीमन विधेयक चर्चा',
+    highlightEn: 'Bharthari Singing (Arunima Sharma) · Solo Dance · Bengali Samaj · Mehndi & Kalash Decoration · Delimitation Seminar',
+    driveUrl: 'https://drive.google.com/drive/folders/1iBtbBvOCY0cApPhjuvjuF3d-aG6Mqrrw?usp=sharing',
+  },
 ];
 
 /*
