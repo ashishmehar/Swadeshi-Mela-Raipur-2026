@@ -4,6 +4,8 @@ import { CompetitionsSection } from './components/CompetitionsSection';
 import { CulturalSection } from './components/CulturalSection';
 import { DailyPhotosSection } from './components/DailyPhotosSection';
 import { FaqSection } from './components/FaqSection';
+import { FeedbackSection } from './components/FeedbackSection';
+import { FindYourselfSection } from './components/FindYourselfSection';
 import { GuestsSection } from './components/GuestsSection';
 import { Header, type Edition, type Language } from './components/Header';
 import { HeroSection } from './components/HeroSection';
@@ -17,6 +19,16 @@ import { RAIPUR_META } from './data/raipurData';
 export default function App() {
   const [edition, setEdition] = useState<Edition>('raipur');
   const [lang, setLang] = useState<Language>('hi');
+  const [findYourselfOpen, setFindYourselfOpen] = useState(false);
+
+  const handleOpenFindYourself = () => {
+    setFindYourselfOpen(true);
+    window.setTimeout(() => {
+      document
+        .getElementById('find-yourself')
+        ?.scrollIntoView({ behavior: 'smooth' });
+    }, 40);
+  };
 
   useEffect(() => {
     const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
@@ -81,12 +93,20 @@ export default function App() {
               liveAlbumCount={liveAlbumCount}
               onSelectEdition={setEdition}
               onToggleLanguage={setLang}
+              onOpenFindYourself={handleOpenFindYourself}
             />
             <DailyPhotosSection lang={lang} albums={albums} />
+            <FindYourselfSection
+              lang={lang}
+              albums={albums}
+              expanded={findYourselfOpen}
+              onExpandedChange={setFindYourselfOpen}
+            />
             <CulturalSection lang={lang} />
             <CompetitionsSection lang={lang} />
             <GuestsSection lang={lang} />
             <FaqSection lang={lang} />
+            <FeedbackSection lang={lang} />
           </>
         ) : (
           <BilaspurSection

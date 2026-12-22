@@ -1,0 +1,790 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  Camera,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  ImageOff,
+  Loader2,
+  RotateCcw,
+  ScanFace,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react';
+import type { DailyAlbum } from '../data/dailyAlbums';
+import {
+  fetchFaceManifest,
+  getDriveThumbnailUrl,
+  getDriveViewUrl,
+  loadDayFaceIndex,
+  type DecodedDayFaceIndex,
+  type FaceIndexManifestDay,
+} from '../lib/faceIndex';
+import {
+  detectSelfieFaces,
+  loadFaceModels,
+  matchDescriptorAgainstDay,
+  type DetectedSelfieFace,
+  type MatchSensitivity,
+  type MatchTier,
+  type PhotoMatchResult,
+} from '../lib/faceMatcher';
+import { CornerFiligree, DiamondBorderStrip, FlourishDivider, RibbonBanner } from './BrochureOrnaments';
+import type { Language } from './Header';
+import { PhotoLightboxModal } from './PhotoLightboxModal';
+import { ScrollReveal } from './ScrollReveal';
+
+interface FindYourselfSectionProps {
+  lang: Language;
+  albums: DailyAlbum[];
+  expanded: boolean;
+  onExpandedChange: (next: boolean) => void;
+}
+
+function getTierLabel(tier: MatchTier, lang: Language): string {
+  if (tier === 'strong') return lang === 'hi' ? 'सटीक मिलान' : 'Strong match';
+  if (tier === 'good') return lang === 'hi' ? 'अच्छा मिलान' : 'Good match';
+  return lang === 'hi' ? 'संभावित मिलान' : 'Possible match';
+}
+
+function MatchTile({
+  match,
+  dayNumber,
+  lang,
+  onOpen,
+}: {
+  match: PhotoMatchResult;
+  dayNumber: number;
+  lang: Language;
+  onOpen: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const thumbUrl = getDriveThumbnailUrl(match.photoId, 640);
+  const driveUrl = getDriveViewUrl(match.photoId);
+
+  return (
+    <article className="group flex flex-col bg-ivory border border-linen rounded-sm overflow-hidden transition-colors hover:border-maroon/50">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="relative aspect-[4/3] w-full bg-parchment overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon"
+      >
+        {failed ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center bg-gradient-to-br from-parchment to-brass-soft/70 text-maroon">
+            <ImageOff className="w-6 h-6 opacity-80" aria-hidden="true" />
+            <span className="text-[11px] font-semibold leading-snug">
+              {lang === 'hi' ? 'Drive पर देखें' : 'View on Drive'}
+            </span>
+          </div>
+        ) : (
+          <img
+            src={thumbUrl}
+            alt={
+              match.photoName ||
+              (lang === 'hi' ? `दिन ${dayNumber} फ़ोटो` : `Day ${dayNumber} photo`)
+            }
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setFailed(true)}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        )}
+      </button>
+
+      <div className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+        <span className="text-muted truncate tabular-nums">
+          <strong className="font-semibold text-ink">
+            {getTierLabel(match.tier, lang)}
+          </strong>
+          <span className="mx-1.5" aria-hidden="true">·</span>
+          <span>{lang === 'hi' ? `दिन ${dayNumber}` : `Day ${dayNumber}`}</span>
+        </span>
+
+        <a
+          href={driveUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={lang === 'hi' ? 'Google Drive पर खोलें' : 'Open on Google Drive'}
+          className="inline-flex items-center gap-1 font-semibold text-maroon hover:text-maroon-deep whitespace-nowrap shrink-0"
+        >
+          <span>{lang === 'hi' ? 'Drive' : 'Drive'}</span>
+          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+        </a>
+      </div>
+    </article>
+  );
+}
+
+const SENSITIVITY_OPTIONS: Array<{
+  id: MatchSensitivity;
+  hi: string;
+  en: string;
+}> = [
+  { id: 'strict', hi: 'सटीक', en: 'Strict' },
+  { id: 'balanced', hi: 'संतुलित', en: 'Balanced' },
+  { id: 'relaxed', hi: 'अधिक परिणाम', en: 'More Matches' },
+];
+
+export function FindYourselfSection({
+  lang,
+  albums,
+  expanded,
+  onExpandedChange,
+}: FindYourselfSectionProps) {
+
+  const [manifestLoading, setManifestLoading] = useState(false);
+  const [manifestError, setManifestError] = useState('');
+  const [indexedDays, setIndexedDays] = useState<FaceIndexManifestDay[]>([]);
+
+  const [modelStatus, setModelStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [modelProgress, setModelProgress] = useState(0);
+
+  const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
+  const [dayLoading, setDayLoading] = useState(false);
+  const [dayError, setDayError] = useState('');
+  const [dayIndex, setDayIndex] = useState<DecodedDayFaceIndex | null>(null);
+
+  const [selfieScanning, setSelfieScanning] = useState(false);
+  const [selfieError, setSelfieError] = useState('');
+  const [selfiePreview, setSelfiePreview] = useState<string>('');
+  const [selfieFaces, setSelfieFaces] = useState<DetectedSelfieFace[]>([]);
+  const [activeFaceIdx, setActiveFaceIdx] = useState<number>(0);
+
+  const [sensitivity, setSensitivity] = useState<MatchSensitivity>('balanced');
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const unindexedDays = useMemo(() => {
+    const indexedSet = new Set(indexedDays.map((d) => d.dayNumber));
+    return albums.filter((a) => !indexedSet.has(a.dayNumber));
+  }, [albums, indexedDays]);
+
+  const activeDayMeta = useMemo(
+    () => indexedDays.find((d) => d.dayNumber === selectedDayNum) ?? null,
+    [indexedDays, selectedDayNum]
+  );
+
+  const activeFace = selfieFaces[activeFaceIdx] ?? null;
+
+  const matches = useMemo(() => {
+    if (!activeFace || !dayIndex) return [];
+    return matchDescriptorAgainstDay(activeFace.descriptor, dayIndex, sensitivity);
+  }, [activeFace, dayIndex, sensitivity]);
+
+  const loadDay = useCallback(async (day: FaceIndexManifestDay) => {
+    setSelectedDayNum(day.dayNumber);
+    setDayLoading(true);
+    setDayError('');
+    setLightboxIndex(null);
+    try {
+      const decoded = await loadDayFaceIndex(day);
+      setDayIndex(decoded);
+    } catch {
+      setDayIndex(null);
+      setDayError(
+        lang === 'hi'
+          ? `दिन ${day.dayNumber} का फ़ेस इंडेक्स लोड नहीं हो सका। कृपया पुनः प्रयास करें।`
+          : `Could not load Day ${day.dayNumber} face index. Please try again.`
+      );
+    } finally {
+      setDayLoading(false);
+    }
+  }, [lang]);
+
+  // Lazy-fetch manifest only when user expands Find Yourself
+  useEffect(() => {
+    if (!expanded) return;
+
+    let cancelled = false;
+    setManifestLoading(true);
+    setManifestError('');
+
+    fetchFaceManifest()
+      .then((manifest) => {
+        if (cancelled) return;
+        setIndexedDays(manifest.days);
+        if (manifest.days.length > 0 && selectedDayNum === null) {
+          void loadDay(manifest.days[0]);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setManifestError(
+          lang === 'hi'
+            ? 'खोज सूची लोड नहीं हो सकी। कृपया कुछ देर बाद पुनः प्रयास करें।'
+            : 'Could not load indexed days right now. Please try again shortly.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setManifestLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, lang, loadDay, selectedDayNum]);
+
+  // Lazy-load face recognition models ONLY once user expands and indexed days exist
+  useEffect(() => {
+    if (!expanded || indexedDays.length === 0 || modelStatus !== 'idle') return;
+
+    let cancelled = false;
+    setModelStatus('loading');
+    setModelProgress(0.1);
+
+    loadFaceModels((fraction) => {
+      if (!cancelled) setModelProgress(fraction);
+    })
+      .then(() => {
+        if (!cancelled) setModelStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setModelStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, indexedDays.length, modelStatus]);
+
+  const handleSelfieChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setSelfieError(
+        lang === 'hi'
+          ? 'कृपया एक मान्य फ़ोटो (JPG/PNG) चुनें।'
+          : 'Please select a valid image file (JPG or PNG).'
+      );
+      return;
+    }
+
+    setSelfieScanning(true);
+    setSelfieError('');
+    setSelfieFaces([]);
+    setActiveFaceIdx(0);
+    setLightboxIndex(null);
+
+    try {
+      const { faces, previewDataUrl } = await detectSelfieFaces(file);
+      setSelfiePreview(previewDataUrl);
+      if (faces.length === 0) {
+        setSelfieError(
+          lang === 'hi'
+            ? 'इस फ़ोटो में कोई स्पष्ट चेहरा नहीं मिला। कृपया रोशनी में सामने देखकर ली गई साफ़ फ़ोटो चुनें।'
+            : 'No clear face was detected. Please upload a brighter, front-facing solo photo.'
+        );
+      } else {
+        setSelfieFaces(faces);
+        setActiveFaceIdx(0);
+      }
+      if (modelStatus !== 'ready') setModelStatus('ready');
+    } catch {
+      setSelfieError(
+        lang === 'hi'
+          ? 'फ़ोटो स्कैन करने में समस्या आई। कृपया दूसरी फ़ोटो आज़माएँ।'
+          : 'Could not scan this photo. Please try a different image.'
+      );
+    } finally {
+      setSelfieScanning(false);
+      // Reset input so re-selecting the same photo triggers change again
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const resetSelfie = () => {
+    setSelfiePreview('');
+    setSelfieFaces([]);
+    setActiveFaceIdx(0);
+    setSelfieError('');
+    setLightboxIndex(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  return (
+    <section
+      id="find-yourself"
+      className="py-8 sm:py-12 lg:py-16 bg-ivory border-b border-linen"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <ScrollReveal variant="up">
+          <div className="relative bg-parchment/60 border-2 border-gold/75 rounded-sm overflow-hidden">
+            <DiamondBorderStrip />
+
+            <div className="relative px-4 sm:px-8 lg:px-10 py-6 sm:py-8">
+              <CornerFiligree
+                position="tr"
+                className="hidden sm:block absolute top-1.5 right-1.5 w-10 h-10 opacity-30"
+              />
+
+              {/* Inviting Collapsed / Toggle Header */}
+              <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-semibold text-brass tracking-wide">
+                    {lang === 'hi'
+                      ? 'स्वदेशी मेला — रायपुर 2026 · निःशुल्क एवं निजी'
+                      : 'Swadeshi Mela — Raipur 2026 · Free & Private'}
+                  </p>
+                  <div className="mt-2">
+                    <RibbonBanner size="md">
+                      {lang === 'hi' ? 'अपनी फ़ोटो खोजें' : 'Find Yourself'}
+                    </RibbonBanner>
+                  </div>
+                  <p className="mt-3 text-xs sm:text-sm text-muted leading-relaxed">
+                    {lang === 'hi'
+                      ? 'अपनी एक सेल्फ़ी चुनें और दिन चुनकर उस दिन की सभी फ़ोटो में खुद को तुरंत खोजें। आपकी फ़ोटो आपके फ़ोन से बाहर कभी अपलोड नहीं होती।'
+                      : 'Pick a day and upload a solo selfie to instantly find every photo you appear in. Everything runs on your phone—your selfie is never uploaded or stored.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => onExpandedChange(!expanded)}
+                  className="btn-gold-shimmer w-full lg:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] text-sm font-extrabold text-[#3A0C0C] bg-gold hover:bg-[#F7C95F] active:scale-[0.98] transition-all rounded-sm whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ScanFace className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {expanded
+                    ? lang === 'hi'
+                      ? 'फ़ेस फ़ाइंडर बंद करें'
+                      : 'Hide Face Finder'
+                    : lang === 'hi'
+                      ? 'अपनी फ़ोटो खोजना शुरू करें'
+                      : 'Open Face Finder'}
+                  {expanded ? (
+                    <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+
+              {/* Expanded Workspace */}
+              {expanded && (
+                <div className="relative z-10 mt-6 pt-6 border-t border-linen space-y-6">
+                  {/* Loading / Empty / Error States for Manifest */}
+                  {manifestLoading && (
+                    <div className="flex items-center gap-2.5 text-sm text-muted py-4">
+                      <Loader2 className="w-4 h-4 animate-spin text-maroon shrink-0" />
+                      <span>
+                        {lang === 'hi'
+                          ? 'उपलब्ध दिनों की सूची लोड हो रही है...'
+                          : 'Loading searchable days...'}
+                      </span>
+                    </div>
+                  )}
+
+                  {manifestError && (
+                    <p className="text-sm font-medium text-maroon py-3">
+                      {manifestError}
+                    </p>
+                  )}
+
+                  {!manifestLoading && !manifestError && indexedDays.length === 0 && (
+                    <div className="bg-ivory border border-linen rounded-sm px-5 py-6 text-center space-y-2.5">
+                      <ScanFace className="w-8 h-8 text-maroon mx-auto opacity-80" aria-hidden="true" />
+                      <h3 className="font-display text-lg sm:text-xl text-maroon">
+                        {lang === 'hi'
+                          ? 'फ़ोटो खोज इंडेक्स अभी तैयार हो रहा है'
+                          : 'Face search index is being prepared'}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-muted max-w-xl mx-auto leading-relaxed">
+                        {lang === 'hi'
+                          ? 'जैसे ही प्रत्येक दिन के फ़ोटो फ़ोल्डर स्कैन हो जाएंगे, वे दिन यहाँ खोज के लिए तुरंत दिखने लगेंगे। तब तक ऊपर दी गई दैनिक फ़ोटो गैलरी में सभी तस्वीरें देखें।'
+                          : 'As soon as each day folder finishes indexing, it will appear right here for instant selfie search. In the meantime, browse all albums in the Daily Photo Gallery above.'}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Active Search Controls once at least 1 day is indexed */}
+                  {!manifestLoading && indexedDays.length > 0 && (
+                    <>
+                      {/* Step 1: Day Selector */}
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="text-sm font-bold text-ink">
+                            {lang === 'hi' ? '1. दिन चुनें' : '1. Choose a Day'}
+                          </p>
+                          {activeDayMeta && (
+                            <p className="text-xs text-muted tabular-nums">
+                              <span>
+                                {activeDayMeta.photoCount.toLocaleString()}{' '}
+                                {lang === 'hi' ? 'फ़ोटो' : 'photos'}
+                              </span>
+                              <span className="mx-1.5" aria-hidden="true">·</span>
+                              <span>
+                                {activeDayMeta.faceCount.toLocaleString()}{' '}
+                                {lang === 'hi' ? 'चेहरे' : 'faces'}
+                              </span>
+                              {activeDayMeta.dateLabel && (
+                                <>
+                                  <span className="mx-1.5" aria-hidden="true">·</span>
+                                  <span>{activeDayMeta.dateLabel}</span>
+                                </>
+                              )}
+                            </p>
+                          )}
+                        </div>
+
+                        <div
+                          role="tablist"
+                          aria-label={lang === 'hi' ? 'खोज के लिए दिन चुनें' : 'Select day to search'}
+                          className="flex flex-wrap items-center gap-2"
+                        >
+                          {indexedDays.map((day) => {
+                            const active = selectedDayNum === day.dayNumber;
+                            return (
+                              <button
+                                key={day.dayNumber}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => void loadDay(day)}
+                                className={`px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-bold rounded-sm border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                  active
+                                    ? 'bg-maroon text-ivory border-maroon'
+                                    : 'bg-ivory text-ink border-linen hover:border-maroon/50 hover:text-maroon'
+                                }`}
+                              >
+                                {lang === 'hi' ? `दिन ${day.dayNumber}` : `Day ${day.dayNumber}`}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {unindexedDays.length > 0 && (
+                          <p className="text-xs text-muted">
+                            {lang === 'hi'
+                              ? `शीघ्र उपलब्ध: ${unindexedDays.map((d) => `दिन ${d.dayNumber}`).join(' · ')}`
+                              : `Indexing soon: ${unindexedDays.map((d) => `Day ${d.dayNumber}`).join(' · ')}`}
+                          </p>
+                        )}
+
+                        {dayLoading && (
+                          <p className="inline-flex items-center gap-2 text-xs text-muted">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-maroon" />
+                            <span>
+                              {lang === 'hi'
+                                ? `दिन ${selectedDayNum} की फ़ोटो सूची लोड हो रही है...`
+                                : `Loading Day ${selectedDayNum} index...`}
+                            </span>
+                          </p>
+                        )}
+
+                        {dayError && (
+                          <p className="text-xs font-medium text-maroon">{dayError}</p>
+                        )}
+                      </div>
+
+                      <FlourishDivider />
+
+                      {/* Step 2: One-time model load notice + Selfie upload */}
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-bold text-ink">
+                            {lang === 'hi'
+                              ? '2. अपनी सेल्फ़ी या साफ़ फ़ोटो चुनें'
+                              : '2. Upload or Snap a Clear Selfie'}
+                          </p>
+                          <p className="inline-flex items-center gap-1.5 text-xs text-muted">
+                            <ShieldCheck className="w-3.5 h-3.5 text-maroon shrink-0" aria-hidden="true" />
+                            <span>
+                              {lang === 'hi'
+                                ? 'केवल आपके फ़ोन पर प्रोसेस — कहीं अपलोड नहीं'
+                                : 'Runs on your device — never uploaded'}
+                            </span>
+                          </p>
+                        </div>
+
+                        {modelStatus === 'loading' && (
+                          <div className="space-y-1.5">
+                            <p className="text-xs text-muted">
+                              {lang === 'hi'
+                                ? 'फ़ेस खोज इंजन तैयार हो रहा है (केवल पहली बार डाउनलोड)...'
+                                : 'Preparing face finder — one-time model download...'}
+                            </p>
+                            <div className="w-full h-1.5 bg-linen rounded-sm overflow-hidden">
+                              <div
+                                className="h-full bg-maroon transition-transform duration-300 origin-left"
+                                style={{ transform: `scaleX(${Math.max(0.1, modelProgress)})` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {modelStatus === 'error' && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs text-maroon">
+                            <span>
+                              {lang === 'hi'
+                                ? 'फ़ेस खोज मॉडल लोड नहीं हो सका। कृपया इंटरनेट जांचकर पुनः प्रयास करें।'
+                                : 'Could not load the face search model. Please check your connection and retry.'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setModelStatus('idle')}
+                              className="px-3 py-2 min-h-[40px] font-bold bg-ivory border border-maroon/40 rounded-sm hover:bg-brass-soft cursor-pointer"
+                            >
+                              {lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
+                            </button>
+                          </div>
+                        )}
+
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleSelfieChange}
+                          className="sr-only"
+                          id="find-yourself-upload"
+                        />
+
+                        {!selfiePreview ? (
+                          <label
+                            htmlFor="find-yourself-upload"
+                            className={`flex flex-col sm:flex-row items-center justify-center gap-3 px-6 py-8 bg-ivory border border-dashed border-maroon/45 rounded-sm text-center transition-colors ${
+                              modelStatus === 'loading'
+                                ? 'opacity-65 cursor-wait'
+                                : 'hover:border-maroon hover:bg-brass-soft/35 cursor-pointer'
+                            }`}
+                          >
+                            <div className="w-11 h-11 rounded-sm bg-maroon text-ivory flex items-center justify-center shrink-0">
+                              {selfieScanning ? (
+                                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Camera className="w-5 h-5" aria-hidden="true" />
+                              )}
+                            </div>
+                            <div className="sm:text-left">
+                              <p className="text-sm font-bold text-ink">
+                                {selfieScanning
+                                  ? lang === 'hi'
+                                    ? 'चेहरा पहचाना जा रहा है...'
+                                    : 'Detecting face...'
+                                  : lang === 'hi'
+                                    ? 'कैमरा खोलें या गैलरी से फ़ोटो चुनें'
+                                    : 'Take a selfie or choose from gallery'}
+                              </p>
+                              <p className="mt-0.5 text-xs text-muted">
+                                {lang === 'hi'
+                                  ? 'अच्छे परिणाम के लिए सामने से ली गई, साफ़ एवं रोशनी वाली फ़ोटो चुनें।'
+                                  : 'For best results, pick a bright, front-facing solo photo.'}
+                              </p>
+                            </div>
+                          </label>
+                        ) : (
+                          <div className="flex flex-col sm:flex-row items-start gap-5 bg-ivory border border-linen rounded-sm p-4">
+                            <div className="relative w-full sm:w-44 shrink-0 bg-parchment rounded-sm overflow-hidden">
+                              <img
+                                src={selfiePreview}
+                                alt={lang === 'hi' ? 'अपलोड की गई सेल्फ़ी' : 'Uploaded selfie'}
+                                className="w-full h-auto block"
+                              />
+                              {selfieFaces.length > 1 &&
+                                selfieFaces.map((face) => {
+                                  const isSelected = face.index === activeFaceIdx;
+                                  return (
+                                    <button
+                                      key={face.index}
+                                      type="button"
+                                      onClick={() => setActiveFaceIdx(face.index)}
+                                      aria-label={
+                                        lang === 'hi'
+                                          ? `चेहरा ${face.index + 1} चुनें`
+                                          : `Select face ${face.index + 1}`
+                                      }
+                                      className={`absolute border-2 transition-colors cursor-pointer ${
+                                        isSelected
+                                          ? 'border-gold shadow-[0_0_0_2px_rgba(139,28,24,0.85)]'
+                                          : 'border-ivory/80 hover:border-gold'
+                                      }`}
+                                      style={{
+                                        left: `${face.box.x * 100}%`,
+                                        top: `${face.box.y * 100}%`,
+                                        width: `${face.box.width * 100}%`,
+                                        height: `${face.box.height * 100}%`,
+                                      }}
+                                    >
+                                      <span className="absolute -top-5 left-0 px-1.5 py-0.5 text-[10px] font-bold bg-maroon text-ivory leading-none tabular-nums">
+                                        {face.index + 1}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                            </div>
+
+                            <div className="flex-1 space-y-3">
+                              {selfieScanning ? (
+                                <p className="inline-flex items-center gap-2 text-sm text-muted">
+                                  <Loader2 className="w-4 h-4 animate-spin text-maroon" />
+                                  <span>
+                                    {lang === 'hi' ? 'चेहरा स्कैन हो रहा है...' : 'Scanning face...'}
+                                  </span>
+                                </p>
+                              ) : selfieFaces.length > 1 ? (
+                                <div className="space-y-2">
+                                  <p className="text-sm font-bold text-ink">
+                                    {lang === 'hi'
+                                      ? `${selfieFaces.length} चेहरे मिले — जिस व्यक्ति को खोजना है उस पर टैप करें`
+                                      : `${selfieFaces.length} faces detected — tap which person to search`}
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    {selfieFaces.map((face) => (
+                                      <button
+                                        key={face.index}
+                                        type="button"
+                                        onClick={() => setActiveFaceIdx(face.index)}
+                                        className={`px-3 py-1.5 min-h-[38px] text-xs font-bold rounded-sm border cursor-pointer tabular-nums ${
+                                          face.index === activeFaceIdx
+                                            ? 'bg-maroon text-ivory border-maroon'
+                                            : 'bg-parchment text-ink border-linen hover:border-maroon/50'
+                                        }`}
+                                      >
+                                        {lang === 'hi'
+                                          ? `चेहरा ${face.index + 1}`
+                                          : `Face ${face.index + 1}`}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : selfieFaces.length === 1 ? (
+                                <p className="text-sm font-bold text-ink">
+                                  {lang === 'hi'
+                                    ? 'चेहरा पहचान लिया गया — नीचे मिलान देखें'
+                                    : 'Face detected — see your matching photos below'}
+                                </p>
+                              ) : null}
+
+                              {selfieError && (
+                                <p className="text-xs sm:text-sm font-medium text-maroon">
+                                  {selfieError}
+                                </p>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                                <label
+                                  htmlFor="find-yourself-upload"
+                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold text-ivory bg-maroon hover:bg-maroon-deep rounded-sm whitespace-nowrap cursor-pointer"
+                                >
+                                  <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  {lang === 'hi' ? 'दूसरी फ़ोटो चुनें' : 'Change Photo'}
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={resetSelfie}
+                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold text-ink bg-parchment hover:bg-brass-soft border border-linen rounded-sm whitespace-nowrap cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  {lang === 'hi' ? 'हटाएँ' : 'Clear'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Step 3: Instant Results Grid */}
+                      {activeFace && dayIndex && (
+                        <>
+                          <FlourishDivider />
+                          <div className="space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div>
+                                <h3 className="font-display text-xl sm:text-2xl text-maroon">
+                                  {lang === 'hi'
+                                    ? `मिलती-जुलती फ़ोटो (${matches.length})`
+                                    : `Matching Photos (${matches.length})`}
+                                </h3>
+                                <p className="text-xs text-muted mt-0.5 tabular-nums">
+                                  {lang === 'hi'
+                                    ? `दिन ${dayIndex.dayNumber} · सटीकता के क्रम में`
+                                    : `Day ${dayIndex.dayNumber} · Sorted by closest match`}
+                                </p>
+                              </div>
+
+                              <div
+                                role="tablist"
+                                aria-label={lang === 'hi' ? 'मिलान स्तर' : 'Match sensitivity'}
+                                className="inline-flex items-center p-1 bg-ivory border border-linen rounded-sm self-start sm:self-auto"
+                              >
+                                {SENSITIVITY_OPTIONS.map((opt) => {
+                                  const active = sensitivity === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      role="tab"
+                                      aria-selected={active}
+                                      onClick={() => setSensitivity(opt.id)}
+                                      className={`px-3 py-1.5 min-h-[38px] text-xs font-bold rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                        active
+                                          ? 'bg-maroon text-ivory'
+                                          : 'text-muted hover:text-maroon'
+                                      }`}
+                                    >
+                                      {lang === 'hi' ? opt.hi : opt.en}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {matches.length === 0 ? (
+                              <div className="bg-ivory border border-linen rounded-sm px-5 py-8 text-center space-y-2">
+                                <p className="text-sm font-bold text-ink">
+                                  {lang === 'hi'
+                                    ? 'इस स्तर पर कोई फ़ोटो नहीं मिली।'
+                                    : 'No matching photos found at this setting.'}
+                                </p>
+                                <p className="text-xs sm:text-sm text-muted max-w-lg mx-auto">
+                                  {sensitivity !== 'relaxed'
+                                    ? lang === 'hi'
+                                      ? 'मंच की रोशनी या साइड एंगल वाली फ़ोटो देखने के लिए "अधिक परिणाम" चुनें या दूसरा दिन जांचें।'
+                                      : 'Try switching to "More Matches" to catch stage-lighting or side-angle photos, or pick another day.'
+                                    : lang === 'hi'
+                                      ? 'कृपया दूसरा दिन चुनकर देखें या सामने से ली गई साफ़ फ़ोटो आज़माएँ।'
+                                      : 'Try picking another day or uploading a brighter, front-facing selfie.'}
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                                {matches.map((match, idx) => (
+                                  <MatchTile
+                                    key={match.photoId}
+                                    match={match}
+                                    dayNumber={dayIndex.dayNumber}
+                                    lang={lang}
+                                    onOpen={() => setLightboxIndex(idx)}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <DiamondBorderStrip />
+          </div>
+        </ScrollReveal>
+      </div>
+
+      {lightboxIndex !== null && dayIndex && (
+        <PhotoLightboxModal
+          lang={lang}
+          dayNumber={dayIndex.dayNumber}
+          matches={matches}
+          activeIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+          onChangeIndex={setLightboxIndex}
+        />
+      )}
+    </section>
+  );
+}

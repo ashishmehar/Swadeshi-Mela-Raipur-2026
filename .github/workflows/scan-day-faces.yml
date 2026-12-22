@@ -1,0 +1,80 @@
+name: Scan Day Faces (Google Drive)
+
+on:
+  workflow_dispatch:
+    inputs:
+      day_number:
+        description: 'Day number (e.g. 1, 2, 3, 4)'
+        required: true
+        type: string
+      drive_folder_url:
+        description: 'Public Google Drive folder URL (or folder ID)'
+        required: true
+        type: string
+      date_label:
+        description: 'Optional date label (e.g. 18/12/2026)'
+        required: false
+        type: string
+        default: ''
+      label_hi:
+        description: 'Optional Hindi label (e.g. दिन 1 — उद्घाटन संध्या)'
+        required: false
+        type: string
+        default: ''
+      label_en:
+        description: 'Optional English label (e.g. Day 1 — Opening Evening)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install native image libraries for canvas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2-dev libjpeg-dev libpango1.0-dev libgif-dev librsvg2-dev
+
+      - name: Install isolated scanner dependencies (keeps repo package.json clean)
+        run: |
+          mkdir -p /tmp/face-scanner
+          cd /tmp/face-scanner
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @vladmandic/face-api@1.7.15 @tensorflow/tfjs-node@4.22.0 canvas@2.11.2
+
+      - name: Run Google Drive face scan
+        env:
+          SCANNER_NODE_MODULES: /tmp/face-scanner/node_modules
+          GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
+          DAY_NUMBER: ${{ inputs.day_number }}
+          DRIVE_FOLDER_URL: ${{ inputs.drive_folder_url }}
+          DATE_LABEL: ${{ inputs.date_label }}
+          LABEL_HI: ${{ inputs.label_hi }}
+          LABEL_EN: ${{ inputs.label_en }}
+        run: node scripts/scan-drive-day.mjs
+
+      - name: Commit & push updated face index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/face-index/
+          if git diff --staged --quiet; then
+            echo "No face index changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(face-index): update Day ${{ inputs.day_number }} face index"
+          git push

@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent, type PointerEvent } from 'react';
-import { ArrowDownRight, Calendar, ChevronDown, MapPin } from 'lucide-react';
+import { ArrowDownRight, Calendar, ChevronDown, MapPin, ScanFace } from 'lucide-react';
 import {
   RAIPUR_COMPETITIONS,
   RAIPUR_CULTURAL_EVENINGS,
@@ -19,6 +19,7 @@ interface HeroSectionProps {
   liveAlbumCount: number;
   onSelectEdition: (edition: Edition) => void;
   onToggleLanguage: (lang: Language) => void;
+  onOpenFindYourself: () => void;
 }
 
 const QUICK_LINKS = [
@@ -56,6 +57,7 @@ export function HeroSection({
   liveAlbumCount,
   onSelectEdition,
   onToggleLanguage,
+  onOpenFindYourself,
 }: HeroSectionProps) {
   const fireworksRef = useRef<MelaFireworksHandle | null>(null);
 
@@ -263,6 +265,15 @@ export function HeroSection({
                   >
                     {lang === 'hi' ? 'दैनिक फ़ोटो गैलरी देखें' : 'View Daily Photo Albums'}
                     <ArrowDownRight className="w-4 h-4 shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenFindYourself}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-3 min-h-[48px] text-sm font-extrabold text-ivory bg-black/30 hover:bg-ivory hover:text-maroon border-2 border-gold/80 active:scale-[0.98] transition-all duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer shadow-md"
+                  >
+                    <ScanFace className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {lang === 'hi' ? 'अपनी फ़ोटो खोजना शुरू करें' : 'Find Yourself'}
                   </button>
                 </div>
 
