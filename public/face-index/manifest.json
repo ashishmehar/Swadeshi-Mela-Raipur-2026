@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T11:02:36.512Z",
+  "updatedAt": "2026-12-22T11:24:16.989Z",
   "days": [
     {
       "dayNumber": 1,
@@ -34,6 +34,17 @@
       "indexUrl": "/face-index/day-3.json",
       "driveFolderUrl": "https://drive.google.com/drive/folders/1KX7bJsKONMt1YfOgWseGsPRu4PU8b-Rl?usp=sharing",
       "updatedAt": "2026-12-22T11:02:36.512Z"
+    },
+    {
+      "dayNumber": 4,
+      "labelHi": "दिन 4",
+      "labelEn": "Day 4",
+      "dateLabel": "",
+      "photoCount": 1095,
+      "faceCount": 5408,
+      "indexUrl": "/face-index/day-4.json",
+      "driveFolderUrl": "https://drive.google.com/drive/folders/1iBtbBvOCY0cApPhjuvjuF3d-aG6Mqrrw?usp=sharing",
+      "updatedAt": "2026-12-22T11:24:16.989Z"
     }
   ]
 }
