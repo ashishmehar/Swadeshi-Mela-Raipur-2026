@@ -181,8 +181,8 @@ async function main() {
   const facePhotoIdx = [];
   const descriptors = [];
   const options = new faceapi.SsdMobilenetv1Options({
-    minConfidence: 0.48,
-    maxResults: 24,
+    minConfidence: 0.35,
+    maxResults: 60,
   });
 
   let processed = 0;

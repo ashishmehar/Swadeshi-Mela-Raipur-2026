@@ -151,7 +151,7 @@ export function FindYourselfSection({
   const [selfieFaces, setSelfieFaces] = useState<DetectedSelfieFace[]>([]);
   const [activeFaceIdx, setActiveFaceIdx] = useState<number>(0);
 
-  const [sensitivity, setSensitivity] = useState<MatchSensitivity>('balanced');
+  const [sensitivity, setSensitivity] = useState<MatchSensitivity>('relaxed');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
