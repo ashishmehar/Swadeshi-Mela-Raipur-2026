@@ -1,3 +1,9 @@
+export interface DailyAlbumLink {
+  labelHi: string;
+  labelEn: string;
+  url: string;
+}
+
 export interface DailyAlbum {
   id: string;
   dayNumber: number;
@@ -10,6 +16,8 @@ export interface DailyAlbum {
   highlightEn: string;
   /** Paste the public Google Drive folder/file link here once uploaded */
   driveUrl: string;
+  /** Optional multiple Google Drive links when a single day is split across folders */
+  driveLinks?: DailyAlbumLink[];
   /** Optional photo count note, e.g. "120+ फ़ोटो" */
   noteHi?: string;
   noteEn?: string;
@@ -73,18 +81,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightHi: 'भरथरी गायन (श्रीमती अरुणिमा शर्मा) · एकल नृत्य · बंगाली समाज · मेहंदी एवं कलश सजाओ · परिसीमन विधेयक चर्चा',
     highlightEn: 'Bharthari Singing (Arunima Sharma) · Solo Dance · Bengali Samaj · Mehndi & Kalash Decoration · Delimitation Seminar',
     driveUrl: 'https://drive.google.com/drive/folders/1iBtbBvOCY0cApPhjuvjuF3d-aG6Mqrrw?usp=sharing',
-  },
-  {
-    id: 'day-5',
-    dayNumber: 5,
-    titleHi: 'दिन 5 — समूह नृत्य एवं रंगोली प्रतियोगिता',
-    titleEn: 'Day 5 — Group Dance & Rangoli Contest',
-    dateLabel: '22/12/2026',
-    dayNameHi: 'मंगलवार',
-    dayNameEn: 'Tuesday',
-    highlightHi: 'समूह नृत्य प्रतियोगिता · महाराष्ट्रीयन समाज · रंगोली एवं स्वदेशी पारंपरिक वेशभूषा · उद्यमिता चुनौती एवं समाधान संगोष्ठी',
-    highlightEn: 'Group Dance Competition · Maharashtrian Samaj · Rangoli & Traditional Attire · Entrepreneurship Seminar',
-    driveUrl: 'https://drive.google.com/drive/folders/1di0CtxXZNrG1cMencPH1_ET7YY_NnY4t?usp=sharing',
+    driveLinks: [
+      {
+        labelHi: 'फ़ोल्डर 1 (भाग 1)',
+        labelEn: 'Folder 1 (Part 1)',
+        url: 'https://drive.google.com/drive/folders/1iBtbBvOCY0cApPhjuvjuF3d-aG6Mqrrw?usp=sharing',
+      },
+      {
+        labelHi: 'फ़ोल्डर 2 (भाग 2)',
+        labelEn: 'Folder 2 (Part 2)',
+        url: 'https://drive.google.com/drive/folders/10F6WLkVOtNCclEZrxv5vPQpSdA7whieV?usp=sharing',
+      },
+    ],
   },
 ];
 
@@ -115,4 +123,21 @@ export function isValidExternalUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Returns all validated Google Drive links for a daily album */
+export function getValidAlbumLinks(album: DailyAlbum): DailyAlbumLink[] {
+  if (Array.isArray(album.driveLinks) && album.driveLinks.length > 0) {
+    return album.driveLinks.filter((item) => isValidExternalUrl(item.url));
+  }
+  if (isValidExternalUrl(album.driveUrl)) {
+    return [
+      {
+        labelHi: `दिन ${album.dayNumber} फ़ोटो फ़ोल्डर`,
+        labelEn: `Day ${album.dayNumber} Photo Folder`,
+        url: album.driveUrl,
+      },
+    ];
+  }
+  return [];
 }

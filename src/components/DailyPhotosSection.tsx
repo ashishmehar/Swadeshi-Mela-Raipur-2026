@@ -1,6 +1,8 @@
-import { ExternalLink, FolderOpen } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronDown, ExternalLink, FolderOpen, X } from 'lucide-react';
 import {
   DRIVE_MASTER_FOLDER_URL,
+  getValidAlbumLinks,
   isValidExternalUrl,
   type DailyAlbum,
 } from '../data/dailyAlbums';
@@ -20,8 +22,26 @@ interface DailyPhotosSectionProps {
 
 export function DailyPhotosSection({ lang, albums }: DailyPhotosSectionProps) {
   const masterValid = isValidExternalUrl(DRIVE_MASTER_FOLDER_URL);
+  const [pickerAlbum, setPickerAlbum] = useState<DailyAlbum | null>(null);
+
+  useEffect(() => {
+    if (!pickerAlbum) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPickerAlbum(null);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [pickerAlbum]);
 
   if (albums.length === 0) return null;
+
+  const pickerLinks = pickerAlbum ? getValidAlbumLinks(pickerAlbum) : [];
 
   return (
     <section id="photos" className="py-8 sm:py-12 lg:py-20 bg-parchment/60 border-b border-linen">
@@ -69,7 +89,9 @@ export function DailyPhotosSection({ lang, albums }: DailyPhotosSectionProps) {
             <div className="mt-6 sm:mt-8 flex flex-col">
               {albums.map((album, idx) => {
                 const isDark = idx % 2 === 0;
-                const hasUrl = isValidExternalUrl(album.driveUrl);
+                const links = getValidAlbumLinks(album);
+                const hasMultiple = links.length > 1;
+                const hasSingle = links.length === 1;
 
                 return (
                   <div key={album.id}>
@@ -120,12 +142,39 @@ export function DailyPhotosSection({ lang, albums }: DailyPhotosSectionProps) {
                             >
                               {lang === 'hi' ? album.highlightHi : album.highlightEn}
                             </p>
+                            {hasMultiple && (
+                              <p
+                                className={`mt-2 text-xs font-semibold ${
+                                  isDark ? 'text-[#F1CE7B]' : 'text-maroon/80'
+                                }`}
+                              >
+                                {lang === 'hi'
+                                  ? `${links.length} Google Drive फ़ोल्डर उपलब्ध`
+                                  : `${links.length} Google Drive folders available`}
+                              </p>
+                            )}
                           </div>
 
                           <div className="shrink-0">
-                            {hasUrl ? (
+                            {hasMultiple ? (
+                              <button
+                                type="button"
+                                onClick={() => setPickerAlbum(album)}
+                                className={`w-full lg:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[48px] text-sm font-bold transition-colors rounded-sm whitespace-nowrap shrink-0 cursor-pointer ${
+                                  isDark
+                                    ? 'text-maroon bg-ivory hover:bg-brass-soft'
+                                    : 'text-ivory bg-maroon hover:bg-maroon-deep'
+                                }`}
+                              >
+                                <FolderOpen className="w-4 h-4 shrink-0" />
+                                {lang === 'hi'
+                                  ? `दिन ${album.dayNumber} फ़ोटो देखें`
+                                  : `Get Day ${album.dayNumber} Photos`}
+                                <ChevronDown className="w-4 h-4 shrink-0" />
+                              </button>
+                            ) : hasSingle ? (
                               <a
-                                href={album.driveUrl}
+                                href={links[0].url}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={`w-full lg:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[48px] text-sm font-bold transition-colors rounded-sm whitespace-nowrap shrink-0 ${
@@ -168,6 +217,83 @@ export function DailyPhotosSection({ lang, albums }: DailyPhotosSectionProps) {
         </div>
         </ScrollReveal>
       </div>
+
+      {/* Folder Picker Modal for Days with Multiple Google Drive Links */}
+      {pickerAlbum && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="album-picker-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#220707]/70 backdrop-blur-[2px]"
+          onClick={() => setPickerAlbum(null)}
+        >
+          <div
+            className="relative w-full max-w-md bg-ivory border-2 border-gold rounded-sm overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <DiamondBorderStrip />
+
+            <div className="p-5 sm:p-6 space-y-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-brass">
+                    {lang === 'hi'
+                      ? `${pickerAlbum.dateLabel} | ${pickerAlbum.dayNameHi}`
+                      : `${pickerAlbum.dateLabel} | ${pickerAlbum.dayNameEn}`}
+                  </p>
+                  <h3
+                    id="album-picker-title"
+                    className="mt-1 font-display text-xl sm:text-2xl text-maroon leading-snug"
+                  >
+                    {lang === 'hi'
+                      ? `दिन ${pickerAlbum.dayNumber} — फ़ोटो फ़ोल्डर चुनें`
+                      : `Day ${pickerAlbum.dayNumber} — Choose a Folder`}
+                  </h3>
+                  <p className="mt-1.5 text-xs sm:text-sm text-muted leading-relaxed">
+                    {lang === 'hi'
+                      ? 'इस दिन की तस्वीरें दो Google Drive फ़ोल्डरों में हैं। जिस फ़ोल्डर को खोलना है उसे चुनें:'
+                      : 'Photos for this day are split across two Google Drive folders. Select which folder to open:'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPickerAlbum(null)}
+                  aria-label={lang === 'hi' ? 'बंद करें' : 'Close'}
+                  className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-maroon hover:bg-parchment rounded-sm shrink-0 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {pickerLinks.map((link, linkIdx) => (
+                  <a
+                    key={link.url}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setPickerAlbum(null)}
+                    className={`w-full flex items-center justify-between gap-3 px-5 py-4 min-h-[56px] rounded-sm font-bold text-sm transition-colors border ${
+                      linkIdx === 0
+                        ? 'bg-maroon text-ivory border-maroon hover:bg-maroon-deep'
+                        : 'bg-parchment text-maroon border-maroon/40 hover:bg-brass-soft'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{lang === 'hi' ? link.labelHi : link.labelEn}</span>
+                    </span>
+                    <ExternalLink className="w-4 h-4 shrink-0 opacity-85" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <DiamondBorderStrip />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

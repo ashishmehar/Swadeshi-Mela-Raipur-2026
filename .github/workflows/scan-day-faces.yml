@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       drive_folder_url:
-        description: 'Public Google Drive folder URL (or folder ID)'
+        description: 'Public Google Drive folder URL(s) or IDs (comma-separated for multiple folders)'
         required: true
         type: string
       date_label:

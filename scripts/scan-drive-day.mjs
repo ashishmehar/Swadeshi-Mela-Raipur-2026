@@ -34,19 +34,46 @@ if (!DRIVE_INPUT) {
   process.exit(1);
 }
 
-function extractFolderId(input) {
-  const match = input.match(/\/folders\/([a-zA-Z0-9_-]+)/);
-  if (match?.[1]) return match[1];
-  const idMatch = input.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (idMatch?.[1]) return idMatch[1];
-  if (/^[a-zA-Z0-9_-]{15,}$/.test(input)) return input;
-  throw new Error(`Could not extract a Google Drive folder ID from: ${input}`);
+function extractFolderIds(input) {
+  const parts = input
+    .split(/[\n,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const ids = [];
+  const seen = new Set();
+  for (const part of parts) {
+    let id = '';
+    const match = part.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+    if (match?.[1]) {
+      id = match[1];
+    } else {
+      const idMatch = part.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idMatch?.[1]) {
+        id = idMatch[1];
+      } else if (/^[a-zA-Z0-9_-]{15,}$/.test(part)) {
+        id = part;
+      }
+    }
+    if (!id) {
+      throw new Error(`Could not extract a Google Drive folder ID from: ${part}`);
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return {
+    urls: parts,
+    ids,
+  };
 }
 
-async function listAllDriveImages(rootFolderId) {
+async function listAllDriveImages(rootFolderIds) {
   const images = [];
-  const queue = [rootFolderId];
+  const queue = Array.isArray(rootFolderIds) ? [...rootFolderIds] : [rootFolderIds];
   const visited = new Set();
+  const seenFileIds = new Set();
 
   while (queue.length > 0) {
     const folderId = queue.shift();
@@ -77,7 +104,12 @@ async function listAllDriveImages(rootFolderId) {
       for (const f of files) {
         if (f.mimeType === 'application/vnd.google-apps.folder') {
           queue.push(f.id);
-        } else if (typeof f.mimeType === 'string' && f.mimeType.startsWith('image/')) {
+        } else if (
+          typeof f.mimeType === 'string' &&
+          f.mimeType.startsWith('image/') &&
+          !seenFileIds.has(f.id)
+        ) {
+          seenFileIds.add(f.id);
           images.push({
             id: f.id,
             name: f.name || '',
@@ -152,8 +184,10 @@ function quantizeDescriptors(descriptors, descriptorLength = 128) {
 }
 
 async function main() {
-  const folderId = extractFolderId(DRIVE_INPUT);
-  console.log(`Scanning Day ${DAY_NUMBER} — Google Drive folder: ${folderId}`);
+  const { urls: folderUrls, ids: folderIds } = extractFolderIds(DRIVE_INPUT);
+  console.log(
+    `Scanning Day ${DAY_NUMBER} — ${folderIds.length} Google Drive folder(s): ${folderIds.join(', ')}`
+  );
 
   // Prefer native tfjs-node for fast scanning on Ubuntu runner
   try {
@@ -174,8 +208,8 @@ async function main() {
   await faceapi.nets.faceLandmark68Net.loadFromDisk(modelsDir);
   await faceapi.nets.faceRecognitionNet.loadFromDisk(modelsDir);
 
-  const images = await listAllDriveImages(folderId);
-  console.log(`Found ${images.length} images in folder.`);
+  const images = await listAllDriveImages(folderIds);
+  console.log(`Found ${images.length} unique images across ${folderIds.length} folder(s).`);
 
   const photos = [];
   const facePhotoIdx = [];
@@ -270,7 +304,8 @@ async function main() {
     photoCount: images.length,
     faceCount: descriptors.length,
     indexUrl: `/face-index/${dayFilename}`,
-    driveFolderUrl: DRIVE_INPUT,
+    driveFolderUrl: folderUrls[0] || DRIVE_INPUT,
+    ...(folderUrls.length > 1 ? { driveFolderUrls: folderUrls } : {}),
     updatedAt: nowIso,
   };
 
