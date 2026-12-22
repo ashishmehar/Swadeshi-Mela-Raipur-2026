@@ -74,6 +74,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightEn: 'Bharthari Singing (Arunima Sharma) · Solo Dance · Bengali Samaj · Mehndi & Kalash Decoration · Delimitation Seminar',
     driveUrl: 'https://drive.google.com/drive/folders/1iBtbBvOCY0cApPhjuvjuF3d-aG6Mqrrw?usp=sharing',
   },
+  {
+    id: 'day-5',
+    dayNumber: 5,
+    titleHi: 'दिन 5 — समूह नृत्य एवं रंगोली प्रतियोगिता',
+    titleEn: 'Day 5 — Group Dance & Rangoli Contest',
+    dateLabel: '22/12/2026',
+    dayNameHi: 'मंगलवार',
+    dayNameEn: 'Tuesday',
+    highlightHi: 'समूह नृत्य प्रतियोगिता · महाराष्ट्रीयन समाज · रंगोली एवं स्वदेशी पारंपरिक वेशभूषा · उद्यमिता चुनौती एवं समाधान संगोष्ठी',
+    highlightEn: 'Group Dance Competition · Maharashtrian Samaj · Rangoli & Traditional Attire · Entrepreneurship Seminar',
+    driveUrl: 'https://drive.google.com/drive/folders/1di0CtxXZNrG1cMencPH1_ET7YY_NnY4t?usp=sharing',
+  },
 ];
 
 /*

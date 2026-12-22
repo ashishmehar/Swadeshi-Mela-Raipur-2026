@@ -48,6 +48,11 @@ export interface DecodedDayFaceIndex {
 
 const MANIFEST_URL = '/face-index/manifest.json';
 const dayIndexCache = new Map<number, DecodedDayFaceIndex>();
+const inFlightDayPromises = new Map<number, Promise<DecodedDayFaceIndex>>();
+
+export function getCachedDayFaceIndex(dayNumber: number): DecodedDayFaceIndex | null {
+  return dayIndexCache.get(dayNumber) ?? null;
+}
 
 export function getDriveThumbnailUrl(fileId: string, width = 640): string {
   return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w${width}`;
@@ -88,34 +93,46 @@ export async function loadDayFaceIndex(
   const cached = dayIndexCache.get(day.dayNumber);
   if (cached) return cached;
 
-  const res = await fetch(day.indexUrl, { cache: 'default' });
-  if (!res.ok) {
-    throw new Error(`Could not load face index for Day ${day.dayNumber}.`);
+  const existing = inFlightDayPromises.get(day.dayNumber);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const res = await fetch(day.indexUrl, { cache: 'default' });
+    if (!res.ok) {
+      throw new Error(`Could not load face index for Day ${day.dayNumber}.`);
+    }
+
+    const raw = (await res.json()) as CompactFaceIndexFile;
+    const descriptorLength = raw.descriptorLength || 128;
+    const scale = raw.scale || 1;
+    const int8 = decodeBase64ToInt8(raw.embeddingsB64 || '');
+    const faceCount = Math.min(
+      raw.facePhotoIdx.length,
+      Math.floor(int8.length / descriptorLength)
+    );
+
+    const embeddings = new Float32Array(faceCount * descriptorLength);
+    for (let i = 0; i < embeddings.length; i += 1) {
+      embeddings[i] = int8[i] * scale;
+    }
+
+    const decoded: DecodedDayFaceIndex = {
+      dayNumber: raw.dayNumber,
+      descriptorLength,
+      photos: raw.photos,
+      facePhotoIdx: Uint32Array.from(raw.facePhotoIdx.slice(0, faceCount)),
+      faceCount,
+      embeddings,
+    };
+
+    dayIndexCache.set(day.dayNumber, decoded);
+    return decoded;
+  })();
+
+  inFlightDayPromises.set(day.dayNumber, promise);
+  try {
+    return await promise;
+  } finally {
+    inFlightDayPromises.delete(day.dayNumber);
   }
-
-  const raw = (await res.json()) as CompactFaceIndexFile;
-  const descriptorLength = raw.descriptorLength || 128;
-  const scale = raw.scale || 1;
-  const int8 = decodeBase64ToInt8(raw.embeddingsB64 || '');
-  const faceCount = Math.min(
-    raw.facePhotoIdx.length,
-    Math.floor(int8.length / descriptorLength)
-  );
-
-  const embeddings = new Float32Array(faceCount * descriptorLength);
-  for (let i = 0; i < embeddings.length; i += 1) {
-    embeddings[i] = int8[i] * scale;
-  }
-
-  const decoded: DecodedDayFaceIndex = {
-    dayNumber: raw.dayNumber,
-    descriptorLength,
-    photos: raw.photos,
-    facePhotoIdx: Uint32Array.from(raw.facePhotoIdx.slice(0, faceCount)),
-    faceCount,
-    embeddings,
-  };
-
-  dayIndexCache.set(day.dayNumber, decoded);
-  return decoded;
 }

@@ -14,6 +14,7 @@ import {
 import type { DailyAlbum } from '../data/dailyAlbums';
 import {
   fetchFaceManifest,
+  getCachedDayFaceIndex,
   getDriveThumbnailUrl,
   getDriveViewUrl,
   loadDayFaceIndex,
@@ -33,6 +34,7 @@ import { CornerFiligree, DiamondBorderStrip, FlourishDivider, RibbonBanner } fro
 import type { Language } from './Header';
 import { PhotoLightboxModal } from './PhotoLightboxModal';
 import { ScrollReveal } from './ScrollReveal';
+import { SelfieCameraModal } from './SelfieCameraModal';
 
 interface FindYourselfSectionProps {
   lang: Language;
@@ -180,8 +182,9 @@ export function FindYourselfSection({
 
   const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
   const [dayLoading, setDayLoading] = useState(false);
-  const [dayError, setDayError] = useState('');
-  const [dayIndex, setDayIndex] = useState<DecodedDayFaceIndex | null>(null);
+  const [dayErrorNum, setDayErrorNum] = useState<number | null>(null);
+  const [decodedDays, setDecodedDays] = useState<Record<number, DecodedDayFaceIndex>>({});
+  const [bgFetchingDayNum, setBgFetchingDayNum] = useState<number | null>(null);
 
   const [selfieScanning, setSelfieScanning] = useState(false);
   const [selfieError, setSelfieError] = useState('');
@@ -192,12 +195,16 @@ export function FindYourselfSection({
   const [sensitivity, setSensitivity] = useState<MatchSensitivity>('relaxed');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [fetchingMatches, setFetchingMatches] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const tempPreviewUrlRef = useRef<string | null>(null);
   const fetchTimerRef = useRef<number | null>(null);
+  const manifestFetchedRef = useRef(false);
+  const activeDayReqRef = useRef(0);
+  const lastAnimatedFaceKeyRef = useRef('');
 
-  const triggerFetchingBeat = useCallback((durationMs = 750) => {
+  const triggerFetchingBeat = useCallback((durationMs = 520) => {
     setFetchingMatches(true);
     if (fetchTimerRef.current !== null) {
       window.clearTimeout(fetchTimerRef.current);
@@ -229,38 +236,86 @@ export function FindYourselfSection({
     [indexedDays, selectedDayNum]
   );
 
+  const dayIndex = selectedDayNum !== null ? (decodedDays[selectedDayNum] ?? null) : null;
   const activeFace = selfieFaces[activeFaceIdx] ?? null;
 
+  // Match ONLY the currently selected day in the foreground
   const matches = useMemo(() => {
     if (!activeFace || !dayIndex) return [];
     return matchDescriptorAgainstDay(activeFace.descriptor, dayIndex, sensitivity);
   }, [activeFace, dayIndex, sensitivity]);
 
+  // Fast counts for every day that has already finished loading (selected + background days)
+  const matchCountsByDay = useMemo(() => {
+    const counts: Record<number, number> = {};
+    if (!activeFace) return counts;
+    for (const day of indexedDays) {
+      const idx = decodedDays[day.dayNumber];
+      if (!idx) continue;
+      counts[day.dayNumber] =
+        day.dayNumber === selectedDayNum
+          ? matches.length
+          : matchDescriptorAgainstDay(activeFace.descriptor, idx, sensitivity).length;
+    }
+    return counts;
+  }, [activeFace, indexedDays, decodedDays, selectedDayNum, matches.length, sensitivity]);
+
+  const otherDaysWithMatches = useMemo(() => {
+    if (!activeFace) return [];
+    return indexedDays
+      .filter(
+        (day) =>
+          day.dayNumber !== selectedDayNum && (matchCountsByDay[day.dayNumber] ?? 0) > 0
+      )
+      .map((day) => ({ day, count: matchCountsByDay[day.dayNumber] }));
+  }, [activeFace, indexedDays, selectedDayNum, matchCountsByDay]);
+
+  const dayError =
+    dayErrorNum !== null
+      ? lang === 'hi'
+        ? `दिन ${dayErrorNum} का फ़ेस इंडेक्स लोड नहीं हो सका। कृपया पुनः प्रयास करें।`
+        : `Could not load Day ${dayErrorNum} face index. Please try again.`
+      : '';
+
   const loadDay = useCallback(async (day: FaceIndexManifestDay) => {
+    const reqId = activeDayReqRef.current + 1;
+    activeDayReqRef.current = reqId;
     setSelectedDayNum(day.dayNumber);
-    setDayLoading(true);
-    setDayError('');
+    setDayErrorNum(null);
     setLightboxIndex(null);
+
+    const cached = getCachedDayFaceIndex(day.dayNumber);
+    if (cached) {
+      setDayLoading(false);
+      setDecodedDays((prev) =>
+        prev[day.dayNumber] ? prev : { ...prev, [day.dayNumber]: cached }
+      );
+      return;
+    }
+
+    setDayLoading(true);
     try {
       const decoded = await loadDayFaceIndex(day);
-      setDayIndex(decoded);
-    } catch {
-      setDayIndex(null);
-      setDayError(
-        lang === 'hi'
-          ? `दिन ${day.dayNumber} का फ़ेस इंडेक्स लोड नहीं हो सका। कृपया पुनः प्रयास करें।`
-          : `Could not load Day ${day.dayNumber} face index. Please try again.`
+      if (activeDayReqRef.current !== reqId) return;
+      setDecodedDays((prev) =>
+        prev[day.dayNumber] ? prev : { ...prev, [day.dayNumber]: decoded }
       );
+    } catch {
+      if (activeDayReqRef.current !== reqId) return;
+      setDayErrorNum(day.dayNumber);
     } finally {
-      setDayLoading(false);
+      if (activeDayReqRef.current === reqId) {
+        setDayLoading(false);
+      }
     }
-  }, [lang]);
+  }, []);
 
-  // Lazy-fetch manifest only when user expands Find Yourself
+  // Lazy-fetch manifest ONCE when user expands Find Yourself (never re-fetch on day switch)
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || manifestFetchedRef.current) return;
 
     let cancelled = false;
+    manifestFetchedRef.current = true;
     setManifestLoading(true);
     setManifestError('');
 
@@ -268,12 +323,13 @@ export function FindYourselfSection({
       .then((manifest) => {
         if (cancelled) return;
         setIndexedDays(manifest.days);
-        if (manifest.days.length > 0 && selectedDayNum === null) {
+        if (manifest.days.length > 0) {
           void loadDay(manifest.days[0]);
         }
       })
       .catch(() => {
         if (cancelled) return;
+        manifestFetchedRef.current = false;
         setManifestError(
           lang === 'hi'
             ? 'खोज सूची लोड नहीं हो सकी। कृपया कुछ देर बाद पुनः प्रयास करें।'
@@ -287,7 +343,7 @@ export function FindYourselfSection({
     return () => {
       cancelled = true;
     };
-  }, [expanded, lang, loadDay, selectedDayNum]);
+  }, [expanded, lang, loadDay]);
 
   // Lazy-load face recognition models ONLY once user expands and indexed days exist
   useEffect(() => {
@@ -312,10 +368,7 @@ export function FindYourselfSection({
     };
   }, [expanded, indexedDays.length, modelStatus]);
 
-  const handleSelfieChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processSelfieFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       setSelfieError(
         lang === 'hi'
@@ -325,7 +378,7 @@ export function FindYourselfSection({
       return;
     }
 
-    // Show the uploaded selfie immediately so the golden biometric scan animation plays right away
+    // Show the uploaded/captured selfie immediately so the golden biometric scan animation plays right away
     if (tempPreviewUrlRef.current) {
       URL.revokeObjectURL(tempPreviewUrlRef.current);
     }
@@ -370,6 +423,17 @@ export function FindYourselfSection({
     }
   };
 
+  const handleSelfieChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processSelfieFile(file);
+  };
+
+  const handleCameraCapture = (file: File) => {
+    setCameraOpen(false);
+    void processSelfieFile(file);
+  };
+
   const resetSelfie = () => {
     if (tempPreviewUrlRef.current) {
       URL.revokeObjectURL(tempPreviewUrlRef.current);
@@ -380,6 +444,8 @@ export function FindYourselfSection({
       fetchTimerRef.current = null;
     }
     setFetchingMatches(false);
+    setBgFetchingDayNum(null);
+    lastAnimatedFaceKeyRef.current = '';
     setSelfiePreview('');
     setSelfieFaces([]);
     setActiveFaceIdx(0);
@@ -388,13 +454,73 @@ export function FindYourselfSection({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Trigger brief visual fetching transition when a selfie finishes scanning or when switching days/faces
+  // Trigger a crisp fetching animation only when a new selfie/face is scanned (instant switch for cached days)
   const activeFaceKey = activeFace ? `${activeFace.index}-${activeFace.box.x.toFixed(3)}` : '';
-  const activeDayKey = dayIndex ? dayIndex.dayNumber : null;
   useEffect(() => {
-    if (!activeFaceKey || activeDayKey === null) return;
-    triggerFetchingBeat(720);
-  }, [activeFaceKey, activeDayKey, triggerFetchingBeat]);
+    if (!activeFaceKey || !dayIndex) return;
+    if (lastAnimatedFaceKeyRef.current === activeFaceKey) return;
+    lastAnimatedFaceKeyRef.current = activeFaceKey;
+    triggerFetchingBeat(520);
+  }, [activeFaceKey, dayIndex, triggerFetchingBeat]);
+
+  // After the selected day is scanned and visible, silently prefetch remaining days in the background
+  const hasVisibleSelectedDay = Boolean(
+    activeFace && dayIndex && !selfieScanning && !dayLoading && !fetchingMatches
+  );
+  const missingBgDayNumbersKey = useMemo(() => {
+    if (!hasVisibleSelectedDay) return '';
+    return indexedDays
+      .filter((day) => day.dayNumber !== selectedDayNum && !decodedDays[day.dayNumber])
+      .map((day) => day.dayNumber)
+      .join(',');
+  }, [hasVisibleSelectedDay, indexedDays, selectedDayNum, decodedDays]);
+
+  useEffect(() => {
+    if (!hasVisibleSelectedDay || !missingBgDayNumbersKey) {
+      setBgFetchingDayNum(null);
+      return;
+    }
+
+    const pendingDayNums = missingBgDayNumbersKey.split(',').map(Number);
+    const pendingDays = pendingDayNums
+      .map((num) => indexedDays.find((d) => d.dayNumber === num))
+      .filter((d): d is FaceIndexManifestDay => Boolean(d));
+
+    if (pendingDays.length === 0) {
+      setBgFetchingDayNum(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const runBackgroundPrefetch = async () => {
+      for (const day of pendingDays) {
+        if (cancelled) return;
+        setBgFetchingDayNum(day.dayNumber);
+        // Yield briefly so the visible results & Drive thumbnails paint smoothly
+        await new Promise((resolve) => window.setTimeout(resolve, 120));
+        if (cancelled) return;
+        try {
+          const decoded = await loadDayFaceIndex(day);
+          if (cancelled) return;
+          setDecodedDays((prev) =>
+            prev[day.dayNumber] ? prev : { ...prev, [day.dayNumber]: decoded }
+          );
+        } catch {
+          // Silently skip failed background day; user can retry by clicking that tab
+        }
+      }
+      if (!cancelled) {
+        setBgFetchingDayNum(null);
+      }
+    };
+
+    void runBackgroundPrefetch();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasVisibleSelectedDay, missingBgDayNumbersKey, indexedDays]);
 
   return (
     <section
@@ -528,6 +654,8 @@ export function FindYourselfSection({
                         >
                           {indexedDays.map((day) => {
                             const active = selectedDayNum === day.dayNumber;
+                            const count = activeFace ? matchCountsByDay[day.dayNumber] : undefined;
+                            const isBgLoading = bgFetchingDayNum === day.dayNumber && !active;
                             return (
                               <button
                                 key={day.dayNumber}
@@ -535,17 +663,47 @@ export function FindYourselfSection({
                                 role="tab"
                                 aria-selected={active}
                                 onClick={() => void loadDay(day)}
-                                className={`px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-bold rounded-sm border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-bold rounded-sm border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                                   active
                                     ? 'bg-maroon text-ivory border-maroon'
                                     : 'bg-ivory text-ink border-linen hover:border-maroon/50 hover:text-maroon'
                                 }`}
                               >
-                                {lang === 'hi' ? `दिन ${day.dayNumber}` : `Day ${day.dayNumber}`}
+                                <span>{lang === 'hi' ? `दिन ${day.dayNumber}` : `Day ${day.dayNumber}`}</span>
+                                {isBgLoading && (
+                                  <Loader2
+                                    className="w-3 h-3 animate-spin text-maroon/80 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {count !== undefined && (
+                                  <span
+                                    className={`px-1.5 py-0.5 text-[10px] leading-none font-bold rounded-sm tabular-nums ${
+                                      active
+                                        ? 'bg-gold text-[#3A0C0C]'
+                                        : count > 0
+                                          ? 'bg-maroon/10 text-maroon'
+                                          : 'bg-parchment text-muted'
+                                    }`}
+                                  >
+                                    {count}
+                                  </span>
+                                )}
                               </button>
                             );
                           })}
                         </div>
+
+                        {bgFetchingDayNum !== null && (
+                          <p className="inline-flex items-center gap-1.5 text-xs text-muted">
+                            <Loader2 className="w-3 h-3 animate-spin text-maroon/80 shrink-0" aria-hidden="true" />
+                            <span>
+                              {lang === 'hi'
+                                ? `अन्य दिन पृष्ठभूमि में तैयार हो रहे हैं (दिन ${bgFetchingDayNum})...`
+                                : `Checking other days in the background (Day ${bgFetchingDayNum})...`}
+                            </span>
+                          </p>
+                        )}
 
                         {unindexedDays.length > 0 && (
                           <p className="text-xs text-muted">
@@ -634,38 +792,36 @@ export function FindYourselfSection({
                         />
 
                         {!selfiePreview ? (
-                          <label
-                            htmlFor="find-yourself-upload"
-                            className={`flex flex-col sm:flex-row items-center justify-center gap-3 px-6 py-8 bg-ivory border border-dashed border-maroon/45 rounded-sm text-center transition-colors ${
-                              modelStatus === 'loading'
-                                ? 'opacity-65 cursor-wait'
-                                : 'hover:border-maroon hover:bg-brass-soft/35 cursor-pointer'
-                            }`}
-                          >
-                            <div className="w-11 h-11 rounded-sm bg-maroon text-ivory flex items-center justify-center shrink-0">
-                              {selfieScanning ? (
-                                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                              ) : (
-                                <Camera className="w-5 h-5" aria-hidden="true" />
-                              )}
+                          <div className="bg-ivory border border-dashed border-maroon/45 rounded-sm p-5 sm:p-7 space-y-4 text-center">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+                              <button
+                                type="button"
+                                disabled={selfieScanning}
+                                onClick={() => setCameraOpen(true)}
+                                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] text-sm font-extrabold text-ivory bg-maroon hover:bg-maroon-deep active:scale-[0.98] disabled:opacity-60 rounded-sm whitespace-nowrap transition-colors cursor-pointer"
+                              >
+                                <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                {lang === 'hi' ? 'अभी सेल्फ़ी लें' : 'Take Selfie Now'}
+                              </button>
+
+                              <label
+                                htmlFor="find-yourself-upload"
+                                className={`inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] text-sm font-bold text-maroon bg-parchment hover:bg-brass-soft border border-maroon/40 rounded-sm whitespace-nowrap transition-colors ${
+                                  modelStatus === 'loading'
+                                    ? 'opacity-65 cursor-wait'
+                                    : 'cursor-pointer'
+                                }`}
+                              >
+                                <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                {lang === 'hi' ? 'गैलरी से फ़ोटो चुनें' : 'Upload from Gallery'}
+                              </label>
                             </div>
-                            <div className="sm:text-left">
-                              <p className="text-sm font-bold text-ink">
-                                {selfieScanning
-                                  ? lang === 'hi'
-                                    ? 'चेहरा पहचाना जा रहा है...'
-                                    : 'Detecting face...'
-                                  : lang === 'hi'
-                                    ? 'कैमरा खोलें या गैलरी से फ़ोटो चुनें'
-                                    : 'Take a selfie or choose from gallery'}
-                              </p>
-                              <p className="mt-0.5 text-xs text-muted">
-                                {lang === 'hi'
-                                  ? 'अच्छे परिणाम के लिए सामने से ली गई, साफ़ एवं रोशनी वाली फ़ोटो चुनें।'
-                                  : 'For best results, pick a bright, front-facing solo photo.'}
-                              </p>
-                            </div>
-                          </label>
+                            <p className="text-xs text-muted">
+                              {lang === 'hi'
+                                ? 'अच्छे परिणाम के लिए सामने से ली गई, साफ़ एवं रोशनी वाली फ़ोटो चुनें।'
+                                : 'For best results, take or upload a bright, front-facing solo photo.'}
+                            </p>
+                          </div>
                         ) : (
                           <div className="flex flex-col sm:flex-row items-start gap-5 bg-ivory border border-linen rounded-sm p-4">
                             <div className="relative w-full sm:w-44 shrink-0 bg-parchment rounded-sm overflow-hidden">
@@ -781,9 +937,17 @@ export function FindYourselfSection({
                               )}
 
                               <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setCameraOpen(true)}
+                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold text-ivory bg-maroon hover:bg-maroon-deep rounded-sm whitespace-nowrap cursor-pointer"
+                                >
+                                  <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  {lang === 'hi' ? 'नई सेल्फ़ी लें' : 'Take Selfie'}
+                                </button>
                                 <label
                                   htmlFor="find-yourself-upload"
-                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold text-ivory bg-maroon hover:bg-maroon-deep rounded-sm whitespace-nowrap cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold text-maroon bg-parchment hover:bg-brass-soft border border-maroon/35 rounded-sm whitespace-nowrap cursor-pointer"
                                 >
                                   <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                   {lang === 'hi' ? 'दूसरी फ़ोटो चुनें' : 'Change Photo'}
@@ -791,7 +955,7 @@ export function FindYourselfSection({
                                 <button
                                   type="button"
                                   onClick={resetSelfie}
-                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold text-ink bg-parchment hover:bg-brass-soft border border-linen rounded-sm whitespace-nowrap cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold text-ink bg-ivory hover:bg-brass-soft border border-linen rounded-sm whitespace-nowrap cursor-pointer"
                                 >
                                   <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                   {lang === 'hi' ? 'हटाएँ' : 'Clear'}
@@ -880,7 +1044,7 @@ export function FindYourselfSection({
                             </div>
 
                             {matches.length === 0 ? (
-                              <div className="bg-ivory border border-linen rounded-sm px-5 py-8 text-center space-y-2">
+                              <div className="bg-ivory border border-linen rounded-sm px-5 py-8 text-center space-y-3">
                                 <p className="text-sm font-bold text-ink">
                                   {lang === 'hi'
                                     ? 'इस स्तर पर कोई फ़ोटो नहीं मिली।'
@@ -895,6 +1059,25 @@ export function FindYourselfSection({
                                       ? 'कृपया दूसरा दिन चुनकर देखें या सामने से ली गई साफ़ फ़ोटो आज़माएँ।'
                                       : 'Try picking another day or uploading a brighter, front-facing selfie.'}
                                 </p>
+                                {otherDaysWithMatches.length > 0 && (
+                                  <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+                                    <span className="text-xs font-semibold text-maroon">
+                                      {lang === 'hi' ? 'इन दिनों में फ़ोटो मिलीं:' : 'Found matches in:'}
+                                    </span>
+                                    {otherDaysWithMatches.map(({ day, count }) => (
+                                      <button
+                                        key={day.dayNumber}
+                                        type="button"
+                                        onClick={() => void loadDay(day)}
+                                        className="px-3 py-1.5 min-h-[36px] text-xs font-bold text-ivory bg-maroon hover:bg-maroon-deep rounded-sm tabular-nums cursor-pointer"
+                                      >
+                                        {lang === 'hi'
+                                          ? `दिन ${day.dayNumber} (${count})`
+                                          : `Day ${day.dayNumber} (${count})`}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             ) : (
                               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -923,6 +1106,15 @@ export function FindYourselfSection({
           </div>
         </ScrollReveal>
       </div>
+
+      {cameraOpen && (
+        <SelfieCameraModal
+          lang={lang}
+          onCapture={handleCameraCapture}
+          onClose={() => setCameraOpen(false)}
+          onFallbackUpload={() => fileInputRef.current?.click()}
+        />
+      )}
 
       {lightboxIndex !== null && dayIndex && (
         <PhotoLightboxModal
