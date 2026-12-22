@@ -350,6 +350,100 @@
   animation: lanternFloat 13s ease-in-out 5.5s infinite;
 }
 
+/* Find Yourself: biometric selfie scan beam & fetching skeleton shimmer */
+@keyframes fyScanBeam {
+  0% {
+    transform: translate3d(0, -10%, 0);
+    opacity: 0.25;
+  }
+  15%, 85% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(0, 100%, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -10%, 0);
+    opacity: 0.25;
+  }
+}
+
+@keyframes fyShimmerSweep {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes fyProgressSlide {
+  0% {
+    transform: translate3d(-65%, 0, 0) scaleX(0.45);
+  }
+  50% {
+    transform: translate3d(25%, 0, 0) scaleX(0.65);
+  }
+  100% {
+    transform: translate3d(125%, 0, 0) scaleX(0.45);
+  }
+}
+
+.fy-scan-beam {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fy-scan-beam::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(242, 183, 60, 0.08) 44%,
+    rgba(242, 183, 60, 0.85) 50%,
+    rgba(255, 244, 210, 0.95) 51%,
+    rgba(242, 183, 60, 0.18) 56%,
+    transparent 100%
+  );
+  animation: fyScanBeam 2.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.fy-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.fy-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 253, 248, 0.68) 50%,
+    transparent 100%
+  );
+  animation: fyShimmerSweep 1.35s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fy-progress-bar {
+  width: 60%;
+  height: 100%;
+  transform-origin: left center;
+  animation: fyProgressSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scroll-reveal {
     opacity: 1 !important;
@@ -370,12 +464,17 @@
   .mela-lantern-3,
   .mela-marquee-track,
   .scroll-cue-bounce,
-  .btn-gold-shimmer::after {
+  .btn-gold-shimmer::after,
+  .fy-scan-beam::before,
+  .fy-shimmer::after,
+  .fy-progress-bar {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
   }
-  .btn-gold-shimmer::after {
+  .btn-gold-shimmer::after,
+  .fy-scan-beam::before,
+  .fy-shimmer::after {
     display: none;
   }
 }

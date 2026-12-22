@@ -51,24 +51,37 @@ function MatchTile({
   match,
   dayNumber,
   lang,
+  index,
   onOpen,
 }: {
   match: PhotoMatchResult;
   dayNumber: number;
   lang: Language;
+  index: number;
   onOpen: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const thumbUrl = getDriveThumbnailUrl(match.photoId, 640);
   const driveUrl = getDriveViewUrl(match.photoId);
 
   return (
-    <article className="group flex flex-col bg-ivory border border-linen rounded-sm overflow-hidden transition-colors hover:border-maroon/50">
+    <article
+      className="card-enter group flex flex-col bg-ivory border border-linen rounded-sm overflow-hidden transition-colors hover:border-maroon/50"
+      style={{ animationDelay: `${Math.min(index * 45, 360)}ms` }}
+    >
       <button
         type="button"
         onClick={onOpen}
         className="relative aspect-[4/3] w-full bg-parchment overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon"
       >
+        {!loaded && !failed && (
+          <div
+            aria-hidden="true"
+            className="fy-shimmer absolute inset-0 bg-gradient-to-br from-parchment to-linen/65"
+          />
+        )}
+
         {failed ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center bg-gradient-to-br from-parchment to-brass-soft/70 text-maroon">
             <ImageOff className="w-6 h-6 opacity-80" aria-hidden="true" />
@@ -86,8 +99,11 @@ function MatchTile({
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
+            onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className={`w-full h-full object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.03] ${
+              loaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         )}
       </button>
@@ -113,6 +129,28 @@ function MatchTile({
         </a>
       </div>
     </article>
+  );
+}
+
+function MatchSkeletonGrid() {
+  return (
+    <div
+      aria-hidden="true"
+      className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"
+    >
+      {Array.from({ length: 8 }).map((_, idx) => (
+        <div
+          key={idx}
+          className="bg-ivory border border-linen rounded-sm overflow-hidden"
+        >
+          <div className="fy-shimmer aspect-[4/3] w-full bg-parchment" />
+          <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+            <div className="fy-shimmer h-3 w-20 bg-linen/70 rounded-sm" />
+            <div className="fy-shimmer h-3 w-10 bg-linen/60 rounded-sm" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -153,8 +191,33 @@ export function FindYourselfSection({
 
   const [sensitivity, setSensitivity] = useState<MatchSensitivity>('relaxed');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [fetchingMatches, setFetchingMatches] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const tempPreviewUrlRef = useRef<string | null>(null);
+  const fetchTimerRef = useRef<number | null>(null);
+
+  const triggerFetchingBeat = useCallback((durationMs = 750) => {
+    setFetchingMatches(true);
+    if (fetchTimerRef.current !== null) {
+      window.clearTimeout(fetchTimerRef.current);
+    }
+    fetchTimerRef.current = window.setTimeout(() => {
+      setFetchingMatches(false);
+      fetchTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (tempPreviewUrlRef.current) {
+        URL.revokeObjectURL(tempPreviewUrlRef.current);
+      }
+      if (fetchTimerRef.current !== null) {
+        window.clearTimeout(fetchTimerRef.current);
+      }
+    };
+  }, []);
 
   const unindexedDays = useMemo(() => {
     const indexedSet = new Set(indexedDays.map((d) => d.dayNumber));
@@ -262,6 +325,14 @@ export function FindYourselfSection({
       return;
     }
 
+    // Show the uploaded selfie immediately so the golden biometric scan animation plays right away
+    if (tempPreviewUrlRef.current) {
+      URL.revokeObjectURL(tempPreviewUrlRef.current);
+    }
+    const instantUrl = URL.createObjectURL(file);
+    tempPreviewUrlRef.current = instantUrl;
+
+    setSelfiePreview(instantUrl);
     setSelfieScanning(true);
     setSelfieError('');
     setSelfieFaces([]);
@@ -271,6 +342,10 @@ export function FindYourselfSection({
     try {
       const { faces, previewDataUrl } = await detectSelfieFaces(file);
       setSelfiePreview(previewDataUrl);
+      if (tempPreviewUrlRef.current === instantUrl) {
+        URL.revokeObjectURL(instantUrl);
+        tempPreviewUrlRef.current = null;
+      }
       if (faces.length === 0) {
         setSelfieError(
           lang === 'hi'
@@ -296,6 +371,15 @@ export function FindYourselfSection({
   };
 
   const resetSelfie = () => {
+    if (tempPreviewUrlRef.current) {
+      URL.revokeObjectURL(tempPreviewUrlRef.current);
+      tempPreviewUrlRef.current = null;
+    }
+    if (fetchTimerRef.current !== null) {
+      window.clearTimeout(fetchTimerRef.current);
+      fetchTimerRef.current = null;
+    }
+    setFetchingMatches(false);
     setSelfiePreview('');
     setSelfieFaces([]);
     setActiveFaceIdx(0);
@@ -303,6 +387,14 @@ export function FindYourselfSection({
     setLightboxIndex(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
+
+  // Trigger brief visual fetching transition when a selfie finishes scanning or when switching days/faces
+  const activeFaceKey = activeFace ? `${activeFace.index}-${activeFace.box.x.toFixed(3)}` : '';
+  const activeDayKey = dayIndex ? dayIndex.dayNumber : null;
+  useEffect(() => {
+    if (!activeFaceKey || activeDayKey === null) return;
+    triggerFetchingBeat(720);
+  }, [activeFaceKey, activeDayKey, triggerFetchingBeat]);
 
   return (
     <section
@@ -580,8 +672,21 @@ export function FindYourselfSection({
                               <img
                                 src={selfiePreview}
                                 alt={lang === 'hi' ? 'अपलोड की गई सेल्फ़ी' : 'Uploaded selfie'}
-                                className="w-full h-auto block"
+                                className={`w-full h-auto block transition-opacity duration-300 ${
+                                  selfieScanning ? 'opacity-90' : 'opacity-100'
+                                }`}
                               />
+
+                              {selfieScanning && (
+                                <div aria-hidden="true" className="absolute inset-0 bg-[#3A0C0C]/20">
+                                  <div className="fy-scan-beam" />
+                                  <span className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-gold" />
+                                  <span className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-gold" />
+                                  <span className="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-gold" />
+                                  <span className="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-gold" />
+                                </div>
+                              )}
+
                               {selfieFaces.length > 1 &&
                                 selfieFaces.map((face) => {
                                   const isSelected = face.index === activeFaceIdx;
@@ -617,12 +722,24 @@ export function FindYourselfSection({
 
                             <div className="flex-1 space-y-3">
                               {selfieScanning ? (
-                                <p className="inline-flex items-center gap-2 text-sm text-muted">
-                                  <Loader2 className="w-4 h-4 animate-spin text-maroon" />
-                                  <span>
-                                    {lang === 'hi' ? 'चेहरा स्कैन हो रहा है...' : 'Scanning face...'}
-                                  </span>
-                                </p>
+                                <div className="space-y-2">
+                                  <p className="inline-flex items-center gap-2 text-sm font-bold text-maroon">
+                                    <Loader2 className="w-4 h-4 animate-spin text-maroon shrink-0" />
+                                    <span>
+                                      {lang === 'hi'
+                                        ? 'चेहरे की पहचान की जा रही है...'
+                                        : 'Analyzing your face...'}
+                                    </span>
+                                  </p>
+                                  <div className="w-full max-w-xs h-1.5 bg-linen rounded-sm overflow-hidden">
+                                    <div className="fy-progress-bar bg-gradient-to-r from-maroon via-gold to-maroon" />
+                                  </div>
+                                  <p className="text-xs text-muted">
+                                    {lang === 'hi'
+                                      ? 'बस कुछ क्षण — मिलान सीधे आपके फ़ोन पर हो रहा है'
+                                      : 'Just a moment — scanning safely on your device'}
+                                  </p>
+                                </div>
                               ) : selfieFaces.length > 1 ? (
                                 <div className="space-y-2">
                                   <p className="text-sm font-bold text-ink">
@@ -685,8 +802,39 @@ export function FindYourselfSection({
                         )}
                       </div>
 
-                      {/* Step 3: Instant Results Grid */}
-                      {activeFace && dayIndex && (
+                      {/* Step 3: Fetching Skeleton & Instant Results Grid */}
+                      {activeFace && (dayLoading || fetchingMatches) && (
+                        <>
+                          <FlourishDivider />
+                          <div className="space-y-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2.5 text-maroon">
+                                <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
+                                <h3 className="font-display text-xl sm:text-2xl">
+                                  {lang === 'hi'
+                                    ? `दिन ${selectedDayNum ?? ''} की फ़ोटो खोजी जा रही हैं...`
+                                    : `Finding your photos in Day ${selectedDayNum ?? ''}...`}
+                                </h3>
+                              </div>
+                              <p className="text-xs text-muted tabular-nums">
+                                {activeDayMeta
+                                  ? lang === 'hi'
+                                    ? `${activeDayMeta.photoCount.toLocaleString()} फ़ोटो · ${activeDayMeta.faceCount.toLocaleString()} चेहरों से मिलान जारी`
+                                    : `Matching across ${activeDayMeta.photoCount.toLocaleString()} photos · ${activeDayMeta.faceCount.toLocaleString()} faces`
+                                  : lang === 'hi'
+                                    ? 'कृपया थोड़ी देर प्रतीक्षा करें...'
+                                    : 'Fetching your matching photos...'}
+                              </p>
+                              <div className="w-full h-1.5 bg-linen rounded-sm overflow-hidden">
+                                <div className="fy-progress-bar bg-gradient-to-r from-maroon via-gold to-maroon" />
+                              </div>
+                            </div>
+                            <MatchSkeletonGrid />
+                          </div>
+                        </>
+                      )}
+
+                      {activeFace && dayIndex && !dayLoading && !fetchingMatches && (
                         <>
                           <FlourishDivider />
                           <div className="space-y-4">
@@ -752,10 +900,11 @@ export function FindYourselfSection({
                               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                                 {matches.map((match, idx) => (
                                   <MatchTile
-                                    key={match.photoId}
+                                    key={`${dayIndex.dayNumber}-${sensitivity}-${match.photoId}`}
                                     match={match}
                                     dayNumber={dayIndex.dayNumber}
                                     lang={lang}
+                                    index={idx}
                                     onOpen={() => setLightboxIndex(idx)}
                                   />
                                 ))}
