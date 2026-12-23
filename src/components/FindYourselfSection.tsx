@@ -17,10 +17,18 @@ import {
   getCachedDayFaceIndex,
   getDriveThumbnailUrl,
   getDriveViewUrl,
+  getManifestDayModel,
   loadDayFaceIndex,
   type DecodedDayFaceIndex,
+  type FaceEmbeddingModel,
   type FaceIndexManifestDay,
 } from '../lib/faceIndex';
+import { matchArcFaceDescriptorAgainstDay } from '../lib/arcfaceCore';
+import {
+  detectSelfieFacesArcFace,
+  loadArcFaceModels,
+  scheduleArcFaceIdlePreload,
+} from '../lib/arcfaceMatcher';
 import {
   detectSelfieFaces,
   loadFaceModels,
@@ -177,8 +185,18 @@ export function FindYourselfSection({
   const [manifestError, setManifestError] = useState('');
   const [indexedDays, setIndexedDays] = useState<FaceIndexManifestDay[]>([]);
 
-  const [modelStatus, setModelStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [modelProgress, setModelProgress] = useState(0);
+  const [modelStatusByEngine, setModelStatusByEngine] = useState<
+    Record<FaceEmbeddingModel, 'idle' | 'loading' | 'ready' | 'error'>
+  >({
+    'face-api': 'idle',
+    'arcface-buffalo-sc': 'idle',
+  });
+  const [modelProgressByEngine, setModelProgressByEngine] = useState<
+    Record<FaceEmbeddingModel, number>
+  >({
+    'face-api': 0,
+    'arcface-buffalo-sc': 0,
+  });
 
   const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
   const [dayLoading, setDayLoading] = useState(false);
@@ -189,7 +207,12 @@ export function FindYourselfSection({
   const [selfieScanning, setSelfieScanning] = useState(false);
   const [selfieError, setSelfieError] = useState('');
   const [selfiePreview, setSelfiePreview] = useState<string>('');
-  const [selfieFaces, setSelfieFaces] = useState<DetectedSelfieFace[]>([]);
+  const [selfieFacesByModel, setSelfieFacesByModel] = useState<
+    Record<FaceEmbeddingModel, DetectedSelfieFace[]>
+  >({
+    'face-api': [],
+    'arcface-buffalo-sc': [],
+  });
   const [activeFaceIdx, setActiveFaceIdx] = useState<number>(0);
 
   const [sensitivity, setSensitivity] = useState<MatchSensitivity>('relaxed');
@@ -198,11 +221,13 @@ export function FindYourselfSection({
   const [cameraOpen, setCameraOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const selfieFileRef = useRef<File | null>(null);
   const tempPreviewUrlRef = useRef<string | null>(null);
   const fetchTimerRef = useRef<number | null>(null);
   const manifestFetchedRef = useRef(false);
   const activeDayReqRef = useRef(0);
   const lastAnimatedFaceKeyRef = useRef('');
+  const scanGenRef = useRef(0);
 
   const triggerFetchingBeat = useCallback((durationMs = 520) => {
     setFetchingMatches(true);
@@ -226,6 +251,30 @@ export function FindYourselfSection({
     };
   }, []);
 
+  // Quietly peek at manifest.json during browser idle time and pre-cache ArcFace models if any day uses ArcFace
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    const checkAndPreload = () => {
+      void fetchFaceManifest()
+        .then((manifest) => {
+          if (manifest.days.some((d) => d.model === 'arcface-buffalo-sc')) {
+            scheduleArcFaceIdlePreload();
+          }
+        })
+        .catch(() => {
+          // Ignore idle peek failures
+        });
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(checkAndPreload, { timeout: 3500 });
+    } else {
+      const t = window.setTimeout(checkAndPreload, 2500);
+      return () => window.clearTimeout(t);
+    }
+  }, []);
+
   const unindexedDays = useMemo(() => {
     const indexedSet = new Set(indexedDays.map((d) => d.dayNumber));
     return albums.filter((a) => !indexedSet.has(a.dayNumber));
@@ -237,38 +286,69 @@ export function FindYourselfSection({
   );
 
   const dayIndex = selectedDayNum !== null ? (decodedDays[selectedDayNum] ?? null) : null;
-  const activeFace = selfieFaces[activeFaceIdx] ?? null;
+  const activeEngine: FaceEmbeddingModel = dayIndex?.model ?? getManifestDayModel(activeDayMeta);
+  const modelStatus = modelStatusByEngine[activeEngine];
+  const modelProgress = modelProgressByEngine[activeEngine];
+
+  const selfieFaces = selfieFacesByModel[activeEngine];
+  const hasAnySelfie =
+    selfieFacesByModel['arcface-buffalo-sc'].length > 0 ||
+    selfieFacesByModel['face-api'].length > 0;
+  const activeFace = selfieFaces[activeFaceIdx] ?? selfieFaces[0] ?? null;
+
+  const matchOneDay = useCallback(
+    (idx: DecodedDayFaceIndex, face: DetectedSelfieFace): PhotoMatchResult[] => {
+      if (idx.model === 'arcface-buffalo-sc') {
+        return matchArcFaceDescriptorAgainstDay(face.descriptor, idx, sensitivity);
+      }
+      return matchDescriptorAgainstDay(face.descriptor, idx, sensitivity);
+    },
+    [sensitivity]
+  );
 
   // Match ONLY the currently selected day in the foreground
   const matches = useMemo(() => {
     if (!activeFace || !dayIndex) return [];
-    return matchDescriptorAgainstDay(activeFace.descriptor, dayIndex, sensitivity);
-  }, [activeFace, dayIndex, sensitivity]);
+    return matchOneDay(dayIndex, activeFace);
+  }, [activeFace, dayIndex, matchOneDay]);
 
   // Fast counts for every day that has already finished loading (selected + background days)
   const matchCountsByDay = useMemo(() => {
     const counts: Record<number, number> = {};
-    if (!activeFace) return counts;
+    if (!hasAnySelfie) return counts;
     for (const day of indexedDays) {
       const idx = decodedDays[day.dayNumber];
       if (!idx) continue;
+      const engineFaces = selfieFacesByModel[idx.model];
+      const engineFace = engineFaces[activeFaceIdx] ?? engineFaces[0] ?? null;
+      if (!engineFace) continue;
       counts[day.dayNumber] =
-        day.dayNumber === selectedDayNum
+        day.dayNumber === selectedDayNum && idx.model === activeEngine
           ? matches.length
-          : matchDescriptorAgainstDay(activeFace.descriptor, idx, sensitivity).length;
+          : matchOneDay(idx, engineFace).length;
     }
     return counts;
-  }, [activeFace, indexedDays, decodedDays, selectedDayNum, matches.length, sensitivity]);
+  }, [
+    hasAnySelfie,
+    indexedDays,
+    decodedDays,
+    selfieFacesByModel,
+    activeFaceIdx,
+    selectedDayNum,
+    activeEngine,
+    matches.length,
+    matchOneDay,
+  ]);
 
   const otherDaysWithMatches = useMemo(() => {
-    if (!activeFace) return [];
+    if (!hasAnySelfie) return [];
     return indexedDays
       .filter(
         (day) =>
           day.dayNumber !== selectedDayNum && (matchCountsByDay[day.dayNumber] ?? 0) > 0
       )
       .map((day) => ({ day, count: matchCountsByDay[day.dayNumber] }));
-  }, [activeFace, indexedDays, selectedDayNum, matchCountsByDay]);
+  }, [hasAnySelfie, indexedDays, selectedDayNum, matchCountsByDay]);
 
   const dayError =
     dayErrorNum !== null
@@ -345,28 +425,92 @@ export function FindYourselfSection({
     };
   }, [expanded, lang, loadDay]);
 
-  // Lazy-load face recognition models ONLY once user expands and indexed days exist
+  // Lazy-load the matching engine required by the currently selected day (and warm ArcFace if present)
   useEffect(() => {
-    if (!expanded || indexedDays.length === 0 || modelStatus !== 'idle') return;
+    if (!expanded || indexedDays.length === 0) return;
+    if (modelStatusByEngine[activeEngine] !== 'idle') return;
 
     let cancelled = false;
-    setModelStatus('loading');
-    setModelProgress(0.1);
+    setModelStatusByEngine((prev) => ({ ...prev, [activeEngine]: 'loading' }));
+    setModelProgressByEngine((prev) => ({ ...prev, [activeEngine]: 0.1 }));
 
-    loadFaceModels((fraction) => {
-      if (!cancelled) setModelProgress(fraction);
+    const loader =
+      activeEngine === 'arcface-buffalo-sc' ? loadArcFaceModels : loadFaceModels;
+
+    loader((fraction) => {
+      if (!cancelled) {
+        setModelProgressByEngine((prev) => ({ ...prev, [activeEngine]: fraction }));
+      }
     })
       .then(() => {
-        if (!cancelled) setModelStatus('ready');
+        if (!cancelled) {
+          setModelStatusByEngine((prev) => ({ ...prev, [activeEngine]: 'ready' }));
+        }
       })
       .catch(() => {
-        if (!cancelled) setModelStatus('error');
+        if (!cancelled) {
+          setModelStatusByEngine((prev) => ({ ...prev, [activeEngine]: 'error' }));
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [expanded, indexedDays.length, modelStatus]);
+  }, [expanded, indexedDays.length, activeEngine, modelStatusByEngine]);
+
+  const runDetectionForEngine = useCallback(
+    async (file: File, engine: FaceEmbeddingModel) => {
+      if (engine === 'arcface-buffalo-sc') {
+        return await detectSelfieFacesArcFace(file);
+      }
+      return await detectSelfieFaces(file);
+    },
+    []
+  );
+
+  // If user switches between a legacy face-api day and an upgraded ArcFace day with an active selfie,
+  // transparently encode the same photo with the target day's engine without asking to re-upload.
+  useEffect(() => {
+    const file = selfieFileRef.current;
+    if (!file || selfieScanning || !hasAnySelfie) return;
+    if (selfieFacesByModel[activeEngine].length > 0) return;
+
+    const myGen = scanGenRef.current;
+    let cancelled = false;
+    setSelfieScanning(true);
+    setSelfieError('');
+
+    runDetectionForEngine(file, activeEngine)
+      .then(({ faces }) => {
+        if (cancelled || scanGenRef.current !== myGen) return;
+        setModelStatusByEngine((prev) => ({ ...prev, [activeEngine]: 'ready' }));
+        setSelfieFacesByModel((prev) => ({ ...prev, [activeEngine]: faces }));
+        if (faces.length === 0) {
+          setSelfieError(
+            lang === 'hi'
+              ? 'इस फ़ोटो में कोई स्पष्ट चेहरा नहीं मिला। कृपया रोशनी में सामने देखकर ली गई साफ़ फ़ोटो चुनें।'
+              : 'No clear face was detected. Please upload a brighter, front-facing solo photo.'
+          );
+        }
+      })
+      .catch(() => {
+        if (cancelled || scanGenRef.current !== myGen) return;
+        setSelfieError(
+          lang === 'hi'
+            ? 'फ़ोटो स्कैन करने में समस्या आई। कृपया दूसरी फ़ोटो आज़माएँ।'
+            : 'Could not scan this photo. Please try a different image.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled && scanGenRef.current === myGen) {
+          setSelfieScanning(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEngine, hasAnySelfie, selfieFacesByModel, selfieScanning, lang, runDetectionForEngine]);
 
   const processSelfieFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -378,6 +522,10 @@ export function FindYourselfSection({
       return;
     }
 
+    const myGen = scanGenRef.current + 1;
+    scanGenRef.current = myGen;
+    selfieFileRef.current = file;
+
     // Show the uploaded/captured selfie immediately so the golden biometric scan animation plays right away
     if (tempPreviewUrlRef.current) {
       URL.revokeObjectURL(tempPreviewUrlRef.current);
@@ -388,17 +536,21 @@ export function FindYourselfSection({
     setSelfiePreview(instantUrl);
     setSelfieScanning(true);
     setSelfieError('');
-    setSelfieFaces([]);
+    setSelfieFacesByModel({ 'face-api': [], 'arcface-buffalo-sc': [] });
     setActiveFaceIdx(0);
     setLightboxIndex(null);
 
     try {
-      const { faces, previewDataUrl } = await detectSelfieFaces(file);
+      const targetEngine = activeEngine;
+      const { faces, previewDataUrl } = await runDetectionForEngine(file, targetEngine);
+      if (scanGenRef.current !== myGen) return;
+
       setSelfiePreview(previewDataUrl);
       if (tempPreviewUrlRef.current === instantUrl) {
         URL.revokeObjectURL(instantUrl);
         tempPreviewUrlRef.current = null;
       }
+      setModelStatusByEngine((prev) => ({ ...prev, [targetEngine]: 'ready' }));
       if (faces.length === 0) {
         setSelfieError(
           lang === 'hi'
@@ -406,18 +558,20 @@ export function FindYourselfSection({
             : 'No clear face was detected. Please upload a brighter, front-facing solo photo.'
         );
       } else {
-        setSelfieFaces(faces);
+        setSelfieFacesByModel((prev) => ({ ...prev, [targetEngine]: faces }));
         setActiveFaceIdx(0);
       }
-      if (modelStatus !== 'ready') setModelStatus('ready');
     } catch {
+      if (scanGenRef.current !== myGen) return;
       setSelfieError(
         lang === 'hi'
           ? 'फ़ोटो स्कैन करने में समस्या आई। कृपया दूसरी फ़ोटो आज़माएँ।'
           : 'Could not scan this photo. Please try a different image.'
       );
     } finally {
-      setSelfieScanning(false);
+      if (scanGenRef.current === myGen) {
+        setSelfieScanning(false);
+      }
       // Reset input so re-selecting the same photo triggers change again
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
@@ -435,6 +589,8 @@ export function FindYourselfSection({
   };
 
   const resetSelfie = () => {
+    scanGenRef.current += 1;
+    selfieFileRef.current = null;
     if (tempPreviewUrlRef.current) {
       URL.revokeObjectURL(tempPreviewUrlRef.current);
       tempPreviewUrlRef.current = null;
@@ -447,7 +603,7 @@ export function FindYourselfSection({
     setBgFetchingDayNum(null);
     lastAnimatedFaceKeyRef.current = '';
     setSelfiePreview('');
-    setSelfieFaces([]);
+    setSelfieFacesByModel({ 'face-api': [], 'arcface-buffalo-sc': [] });
     setActiveFaceIdx(0);
     setSelfieError('');
     setLightboxIndex(null);
@@ -753,8 +909,8 @@ export function FindYourselfSection({
                           <div className="space-y-1.5">
                             <p className="text-xs text-muted">
                               {lang === 'hi'
-                                ? 'फ़ेस खोज इंजन तैयार हो रहा है (केवल पहली बार डाउनलोड)...'
-                                : 'Preparing face finder — one-time model download...'}
+                                ? 'फ़ेस खोज इंजन तैयार हो रहा है (केवल पहली बार डाउनलोड — आगे तुरंत खुलेगा)...'
+                                : 'Preparing face finder — cached on your device after this one-time download...'}
                             </p>
                             <div className="w-full h-1.5 bg-linen rounded-sm overflow-hidden">
                               <div
@@ -774,7 +930,12 @@ export function FindYourselfSection({
                             </span>
                             <button
                               type="button"
-                              onClick={() => setModelStatus('idle')}
+                              onClick={() =>
+                                setModelStatusByEngine((prev) => ({
+                                  ...prev,
+                                  [activeEngine]: 'idle',
+                                }))
+                              }
                               className="px-3 py-2 min-h-[40px] font-bold bg-ivory border border-maroon/40 rounded-sm hover:bg-brass-soft cursor-pointer"
                             >
                               {lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}

@@ -54,7 +54,7 @@ jobs:
           mkdir -p /tmp/face-scanner
           cd /tmp/face-scanner
           npm init -y > /dev/null
-          npm install --no-audit --no-fund @vladmandic/face-api@1.7.15 @tensorflow/tfjs-node@4.22.0 canvas@2.11.2
+          npm install --no-audit --no-fund onnxruntime-node@1.21.0 canvas@2.11.2
 
       - name: Run Google Drive face scan
         env:

@@ -1,3 +1,5 @@
+export type FaceEmbeddingModel = 'face-api' | 'arcface-buffalo-sc';
+
 export interface FaceIndexManifestDay {
   dayNumber: number;
   labelHi: string;
@@ -6,7 +8,9 @@ export interface FaceIndexManifestDay {
   photoCount: number;
   faceCount: number;
   indexUrl: string;
+  model?: FaceEmbeddingModel;
   driveFolderUrl?: string;
+  driveFolderUrls?: string[];
   updatedAt: string;
 }
 
@@ -19,6 +23,7 @@ export interface FaceIndexManifest {
 export interface CompactFaceIndexFile {
   version: number;
   dayNumber: number;
+  model?: FaceEmbeddingModel;
   descriptorLength: number;
   /** Uniform scale used to quantize Float32 descriptors into Int8 */
   scale: number;
@@ -35,6 +40,7 @@ export interface CompactFaceIndexFile {
 
 export interface DecodedDayFaceIndex {
   dayNumber: number;
+  model: FaceEmbeddingModel;
   descriptorLength: number;
   photos: Array<{
     id: string;
@@ -44,6 +50,10 @@ export interface DecodedDayFaceIndex {
   faceCount: number;
   /** Contiguous Float32Array of length faceCount * descriptorLength */
   embeddings: Float32Array;
+}
+
+export function getManifestDayModel(day: FaceIndexManifestDay | null | undefined): FaceEmbeddingModel {
+  return day?.model === 'arcface-buffalo-sc' ? 'arcface-buffalo-sc' : 'face-api';
 }
 
 const MANIFEST_URL = '/face-index/manifest.json';
@@ -118,6 +128,10 @@ export async function loadDayFaceIndex(
 
     const decoded: DecodedDayFaceIndex = {
       dayNumber: raw.dayNumber,
+      model:
+        raw.model === 'arcface-buffalo-sc' || descriptorLength === 512
+          ? 'arcface-buffalo-sc'
+          : 'face-api',
       descriptorLength,
       photos: raw.photos,
       facePhotoIdx: Uint32Array.from(raw.facePhotoIdx.slice(0, faceCount)),
