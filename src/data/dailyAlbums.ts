@@ -94,6 +94,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
       },
     ],
   },
+  {
+    id: 'day-5',
+    dayNumber: 5,
+    titleHi: 'दिन 5 — समूह नृत्य एवं रंगोली प्रतियोगिता',
+    titleEn: 'Day 5 — Group Dance & Rangoli Contest',
+    dateLabel: '22/12/2026',
+    dayNameHi: 'मंगलवार',
+    dayNameEn: 'Tuesday',
+    highlightHi: 'समूह नृत्य प्रतियोगिता · महाराष्ट्रीयन समाज · रंगोली एवं स्वदेशी पारंपरिक वेशभूषा · उद्यमिता चुनौती एवं समाधान संगोष्ठी',
+    highlightEn: 'Group Dance Competition · Maharashtrian Samaj · Rangoli & Traditional Attire · Entrepreneurship Seminar',
+    driveUrl: 'https://drive.google.com/drive/folders/1Z8D5Q8rrDKI8ujCtwMguitw_wFhXFnp2?usp=sharing',
+  },
 ];
 
 /*
