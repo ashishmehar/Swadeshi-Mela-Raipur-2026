@@ -106,6 +106,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightEn: 'Group Dance Competition · Maharashtrian Samaj · Rangoli & Traditional Attire · Entrepreneurship Seminar',
     driveUrl: 'https://drive.google.com/drive/folders/1Z8D5Q8rrDKI8ujCtwMguitw_wFhXFnp2?usp=sharing',
   },
+  {
+    id: 'day-6',
+    dayNumber: 6,
+    titleHi: 'दिन 6 — वाईस ऑफ रायपुर एवं कला प्रतियोगिताएँ',
+    titleEn: 'Day 6 — Voice of Raipur & Art Contests',
+    dateLabel: '23/12/2026',
+    dayNameHi: 'बुधवार',
+    dayNameEn: 'Wednesday',
+    highlightHi: 'वाईस ऑफ रायपुर · शुभम शिक्षण एवं कला संस्थान · राजस्थानी समाज · Best out Waste क्राफ्ट एवं आरती थाली सजाओ',
+    highlightEn: 'Voice of Raipur · Shubham Shikshan & Kala Sansthan · Rajasthani Samaj · Best out Waste Craft & Aarti Thali Decoration',
+    driveUrl: 'https://drive.google.com/drive/folders/1_GMhZGwPS4nfB01RBhkKy8A2vFx3X4A-?usp=sharing',
+  },
 ];
 
 /*
