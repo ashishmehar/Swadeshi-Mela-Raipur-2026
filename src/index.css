@@ -353,19 +353,19 @@
 /* Find Yourself: biometric selfie scan beam & fetching skeleton shimmer */
 @keyframes fyScanBeam {
   0% {
-    transform: translate3d(0, -10%, 0);
-    opacity: 0.25;
+    transform: translate3d(0, -50%, 0);
+    opacity: 0.4;
   }
-  15%, 85% {
+  10%, 90% {
     opacity: 1;
   }
   50% {
-    transform: translate3d(0, 100%, 0);
+    transform: translate3d(0, 50%, 0);
     opacity: 1;
   }
   100% {
-    transform: translate3d(0, -10%, 0);
-    opacity: 0.25;
+    transform: translate3d(0, -50%, 0);
+    opacity: 0.4;
   }
 }
 
@@ -390,6 +390,49 @@
   }
 }
 
+@keyframes fyReticleBreathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes fyFaceLockSnap {
+  0% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fyPulseRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.fy-scan-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(242, 183, 60, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 183, 60, 0.16) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
 .fy-scan-beam {
   position: absolute;
   inset: 0;
@@ -407,14 +450,36 @@
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(242, 183, 60, 0.08) 44%,
-    rgba(242, 183, 60, 0.85) 50%,
-    rgba(255, 244, 210, 0.95) 51%,
-    rgba(242, 183, 60, 0.18) 56%,
+    rgba(242, 183, 60, 0.04) 45%,
+    rgba(242, 183, 60, 0.35) 48.5%,
+    rgba(242, 183, 60, 0.96) 49.5%,
+    rgba(255, 250, 232, 0.98) 50%,
+    rgba(242, 183, 60, 0.96) 50.5%,
+    rgba(242, 183, 60, 0.35) 51.5%,
+    rgba(242, 183, 60, 0.04) 55%,
     transparent 100%
   );
-  animation: fyScanBeam 2.1s ease-in-out infinite;
+  animation: fyScanBeam 2.0s ease-in-out infinite;
   will-change: transform, opacity;
+}
+
+.fy-reticle-corner {
+  animation: fyReticleBreathe 1.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.fy-face-lock {
+  animation: fyFaceLockSnap 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.fy-pulse-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid rgba(242, 183, 60, 0.75);
+  animation: fyPulseRing 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
 }
 
 .fy-shimmer {
@@ -429,10 +494,10 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 253, 248, 0.68) 50%,
+    rgba(255, 253, 248, 0.72) 50%,
     transparent 100%
   );
-  animation: fyShimmerSweep 1.35s ease-in-out infinite;
+  animation: fyShimmerSweep 1.25s ease-in-out infinite;
   will-change: transform;
 }
 
@@ -440,7 +505,7 @@
   width: 60%;
   height: 100%;
   transform-origin: left center;
-  animation: fyProgressSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: fyProgressSlide 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
 }
 
@@ -466,6 +531,9 @@
   .scroll-cue-bounce,
   .btn-gold-shimmer::after,
   .fy-scan-beam::before,
+  .fy-reticle-corner,
+  .fy-face-lock,
+  .fy-pulse-ring,
   .fy-shimmer::after,
   .fy-progress-bar {
     animation: none !important;
@@ -474,6 +542,7 @@
   }
   .btn-gold-shimmer::after,
   .fy-scan-beam::before,
+  .fy-pulse-ring,
   .fy-shimmer::after {
     display: none;
   }

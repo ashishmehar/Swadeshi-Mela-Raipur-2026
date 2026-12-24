@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   Camera,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -9,6 +10,7 @@ import {
   RotateCcw,
   ScanFace,
   ShieldCheck,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import type { DailyAlbum } from '../data/dailyAlbums';
@@ -174,6 +176,39 @@ const SENSITIVITY_OPTIONS: Array<{
   { id: 'relaxed', hi: 'अधिक परिणाम', en: 'More Matches' },
 ];
 
+function AnimatedPhotoCount({ target, durationMs = 780 }: { target: number; durationMs?: number }) {
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    if (target <= 0) {
+      setDisplay(0);
+      return;
+    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setDisplay(target);
+      return;
+    }
+
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(Math.round(target * eased));
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, durationMs]);
+
+  return <span className="tabular-nums">{display.toLocaleString()}</span>;
+}
+
 export function FindYourselfSection({
   lang,
   albums,
@@ -280,10 +315,17 @@ export function FindYourselfSection({
     return albums.filter((a) => !indexedSet.has(a.dayNumber));
   }, [albums, indexedDays]);
 
+  const totalIndexedPhotos = useMemo(
+    () => indexedDays.reduce((sum, day) => sum + (day.photoCount || 0), 0),
+    [indexedDays]
+  );
+
   const activeDayMeta = useMemo(
     () => indexedDays.find((d) => d.dayNumber === selectedDayNum) ?? null,
     [indexedDays, selectedDayNum]
   );
+
+  const activePhotoCount = activeDayMeta?.photoCount || totalIndexedPhotos;
 
   const dayIndex = selectedDayNum !== null ? (decodedDays[selectedDayNum] ?? null) : null;
   const activeEngine: FaceEmbeddingModel = dayIndex?.model ?? getManifestDayModel(activeDayMeta);
@@ -610,13 +652,13 @@ export function FindYourselfSection({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Trigger a crisp fetching animation only when a new selfie/face is scanned (instant switch for cached days)
+  // Trigger a smooth Ashish AI fetching animation when a new selfie/face is scanned (instant switch for cached days)
   const activeFaceKey = activeFace ? `${activeFace.index}-${activeFace.box.x.toFixed(3)}` : '';
   useEffect(() => {
     if (!activeFaceKey || !dayIndex) return;
     if (lastAnimatedFaceKeyRef.current === activeFaceKey) return;
     lastAnimatedFaceKeyRef.current = activeFaceKey;
-    triggerFetchingBeat(520);
+    triggerFetchingBeat(920);
   }, [activeFaceKey, dayIndex, triggerFetchingBeat]);
 
   // After the selected day is scanned and visible, silently prefetch remaining days in the background
@@ -697,10 +739,13 @@ export function FindYourselfSection({
               {/* Inviting Collapsed / Toggle Header */}
               <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                 <div className="max-w-2xl">
-                  <p className="text-xs font-semibold text-brass tracking-wide">
-                    {lang === 'hi'
-                      ? 'स्वदेशी मेला — रायपुर 2026 · निःशुल्क एवं निजी'
-                      : 'Swadeshi Mela — Raipur 2026 · Free & Private'}
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-brass tracking-wide">
+                    <Sparkles className="w-3.5 h-3.5 text-maroon shrink-0" aria-hidden="true" />
+                    <span>
+                      {lang === 'hi'
+                        ? 'आशीष मेहर द्वारा निर्मित फ़ेस रिकॉग्निशन · निःशुल्क एवं निजी'
+                        : 'Face Recognition by Ashish Mehar · Free & Private'}
+                    </span>
                   </p>
                   <div className="mt-2">
                     <RibbonBanner size="md">
@@ -709,8 +754,8 @@ export function FindYourselfSection({
                   </div>
                   <p className="mt-3 text-xs sm:text-sm text-muted leading-relaxed">
                     {lang === 'hi'
-                      ? 'अपनी एक सेल्फ़ी चुनें और दिन चुनकर उस दिन की सभी फ़ोटो में खुद को तुरंत खोजें। आपकी फ़ोटो आपके फ़ोन से बाहर कभी अपलोड नहीं होती।'
-                      : 'Pick a day and upload a solo selfie to instantly find every photo you appear in. Everything runs on your phone—your selfie is never uploaded or stored.'}
+                      ? 'अपनी एक सेल्फ़ी चुनें और आशीष AI बॉट आपके फ़ोन पर ही तुरंत आपकी सभी मेला फ़ोटो ढूंढ देगा। आपकी सेल्फ़ी कहीं अपलोड नहीं होती।'
+                      : 'Upload or snap a selfie and let Ashish AI Bot privately find your mela photos right on your phone—your selfie is never uploaded or stored.'}
                   </p>
                 </div>
 
@@ -995,14 +1040,35 @@ export function FindYourselfSection({
                               />
 
                               {selfieScanning && (
-                                <div aria-hidden="true" className="absolute inset-0 bg-[#3A0C0C]/20">
+                                <div aria-hidden="true" className="absolute inset-0 bg-[#2C0909]/25">
+                                  <div className="fy-scan-grid" />
                                   <div className="fy-scan-beam" />
-                                  <span className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-gold" />
-                                  <span className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-gold" />
-                                  <span className="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-gold" />
-                                  <span className="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-gold" />
+                                  <span className="fy-reticle-corner absolute top-2 left-2 w-5 h-5 border-t-2 border-l-2 border-gold" />
+                                  <span className="fy-reticle-corner absolute top-2 right-2 w-5 h-5 border-t-2 border-r-2 border-gold" />
+                                  <span className="fy-reticle-corner absolute bottom-2 left-2 w-5 h-5 border-b-2 border-l-2 border-gold" />
+                                  <span className="fy-reticle-corner absolute bottom-2 right-2 w-5 h-5 border-b-2 border-r-2 border-gold" />
                                 </div>
                               )}
+
+                              {!selfieScanning &&
+                                selfieFaces.length === 1 &&
+                                activeFace && (
+                                  <div
+                                    aria-hidden="true"
+                                    className="fy-face-lock absolute pointer-events-none"
+                                    style={{
+                                      left: `${activeFace.box.x * 100}%`,
+                                      top: `${activeFace.box.y * 100}%`,
+                                      width: `${activeFace.box.width * 100}%`,
+                                      height: `${activeFace.box.height * 100}%`,
+                                    }}
+                                  >
+                                    <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-gold shadow-sm" />
+                                    <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-gold shadow-sm" />
+                                    <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-gold shadow-sm" />
+                                    <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-gold shadow-sm" />
+                                  </div>
+                                )}
 
                               {selfieFaces.length > 1 &&
                                 selfieFaces.map((face) => {
@@ -1017,9 +1083,9 @@ export function FindYourselfSection({
                                           ? `चेहरा ${face.index + 1} चुनें`
                                           : `Select face ${face.index + 1}`
                                       }
-                                      className={`absolute border-2 transition-colors cursor-pointer ${
+                                      className={`fy-face-lock absolute border-2 transition-all cursor-pointer ${
                                         isSelected
-                                          ? 'border-gold shadow-[0_0_0_2px_rgba(139,28,24,0.85)]'
+                                          ? 'border-gold shadow-[0_0_0_2px_rgba(139,28,24,0.88)] scale-[1.01]'
                                           : 'border-ivory/80 hover:border-gold'
                                       }`}
                                       style={{
@@ -1039,22 +1105,29 @@ export function FindYourselfSection({
 
                             <div className="flex-1 space-y-3">
                               {selfieScanning ? (
-                                <div className="space-y-2">
-                                  <p className="inline-flex items-center gap-2 text-sm font-bold text-maroon">
-                                    <Loader2 className="w-4 h-4 animate-spin text-maroon shrink-0" />
-                                    <span>
-                                      {lang === 'hi'
-                                        ? 'चेहरे की पहचान की जा रही है...'
-                                        : 'Analyzing your face...'}
+                                <div className="space-y-2.5">
+                                  <div className="inline-flex items-center gap-2.5">
+                                    <span className="relative w-7 h-7 rounded-full bg-maroon text-gold inline-flex items-center justify-center shrink-0">
+                                      <span className="fy-pulse-ring" aria-hidden="true" />
+                                      <ScanFace className="w-4 h-4 relative z-10" aria-hidden="true" />
                                     </span>
-                                  </p>
+                                    <p className="text-sm font-bold text-maroon">
+                                      {lang === 'hi'
+                                        ? 'आशीष AI बॉट आपका चेहरा स्कैन कर रहा है...'
+                                        : 'Ashish AI Bot is scanning your face...'}
+                                    </p>
+                                  </div>
                                   <div className="w-full max-w-xs h-1.5 bg-linen rounded-sm overflow-hidden">
                                     <div className="fy-progress-bar bg-gradient-to-r from-maroon via-gold to-maroon" />
                                   </div>
-                                  <p className="text-xs text-muted">
-                                    {lang === 'hi'
-                                      ? 'बस कुछ क्षण — मिलान सीधे आपके फ़ोन पर हो रहा है'
-                                      : 'Just a moment — scanning safely on your device'}
+                                  <p className="text-xs text-muted tabular-nums">
+                                    {activePhotoCount > 0
+                                      ? lang === 'hi'
+                                        ? `${activePhotoCount.toLocaleString()} फ़ोटो में मिलान की तैयारी · सीधे आपके फ़ोन पर`
+                                        : `Preparing to match across ${activePhotoCount.toLocaleString()} photos · privately on your device`
+                                      : lang === 'hi'
+                                        ? 'बस कुछ क्षण — मिलान सीधे आपके फ़ोन पर हो रहा है'
+                                        : 'Just a moment — scanning safely on your device'}
                                   </p>
                                 </div>
                               ) : selfieFaces.length > 1 ? (
@@ -1127,31 +1200,72 @@ export function FindYourselfSection({
                         )}
                       </div>
 
-                      {/* Step 3: Fetching Skeleton & Instant Results Grid */}
+                      {/* Step 3: Ashish AI Fetching Radar Card & Skeleton Grid */}
                       {activeFace && (dayLoading || fetchingMatches) && (
                         <>
                           <FlourishDivider />
                           <div className="space-y-4">
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2.5 text-maroon">
-                                <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
-                                <h3 className="font-display text-xl sm:text-2xl">
-                                  {lang === 'hi'
-                                    ? `दिन ${selectedDayNum ?? ''} की फ़ोटो खोजी जा रही हैं...`
-                                    : `Finding your photos in Day ${selectedDayNum ?? ''}...`}
-                                </h3>
+                            <div className="bg-ivory border border-gold/70 rounded-sm p-4 sm:p-6 space-y-4">
+                              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                                <div className="relative w-12 h-12 rounded-full bg-maroon text-gold inline-flex items-center justify-center shrink-0">
+                                  <span className="fy-pulse-ring" aria-hidden="true" />
+                                  <ScanFace className="w-6 h-6 relative z-10" aria-hidden="true" />
+                                </div>
+
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <p className="text-[11px] font-bold tracking-wider uppercase text-brass">
+                                    {lang === 'hi'
+                                      ? 'फ़ेस रिकॉग्निशन · आशीष मेहर'
+                                      : 'Face Recognition by Ashish Mehar'}
+                                  </p>
+                                  <h3 className="font-display text-lg sm:text-2xl text-maroon leading-snug">
+                                    {lang === 'hi' ? (
+                                      <>
+                                        आशीष AI बॉट <AnimatedPhotoCount target={activePhotoCount} /> फ़ोटो में आपकी तस्वीरें खोज रहा है...
+                                      </>
+                                    ) : (
+                                      <>
+                                        Ashish AI Bot is fetching your images from <AnimatedPhotoCount target={activePhotoCount} /> photos...
+                                      </>
+                                    )}
+                                  </h3>
+                                  <p className="text-xs text-muted tabular-nums">
+                                    {activeDayMeta
+                                      ? lang === 'hi'
+                                        ? `दिन ${selectedDayNum ?? ''} · ${activeDayMeta.faceCount.toLocaleString()} स्कैन किए गए चेहरों से मिलान जारी`
+                                        : `Day ${selectedDayNum ?? ''} · Matching against ${activeDayMeta.faceCount.toLocaleString()} indexed faces`
+                                      : lang === 'hi'
+                                        ? 'कृपया थोड़ी देर प्रतीक्षा करें...'
+                                        : 'Fetching your matching photos...'}
+                                  </p>
+                                </div>
                               </div>
-                              <p className="text-xs text-muted tabular-nums">
-                                {activeDayMeta
-                                  ? lang === 'hi'
-                                    ? `${activeDayMeta.photoCount.toLocaleString()} फ़ोटो · ${activeDayMeta.faceCount.toLocaleString()} चेहरों से मिलान जारी`
-                                    : `Matching across ${activeDayMeta.photoCount.toLocaleString()} photos · ${activeDayMeta.faceCount.toLocaleString()} faces`
-                                  : lang === 'hi'
-                                    ? 'कृपया थोड़ी देर प्रतीक्षा करें...'
-                                    : 'Fetching your matching photos...'}
-                              </p>
+
                               <div className="w-full h-1.5 bg-linen rounded-sm overflow-hidden">
                                 <div className="fy-progress-bar bg-gradient-to-r from-maroon via-gold to-maroon" />
+                              </div>
+
+                              <div className="grid grid-cols-3 gap-2 pt-0.5 text-[11px] sm:text-xs font-semibold">
+                                <div className="inline-flex items-center gap-1.5 text-maroon">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-maroon shrink-0" aria-hidden="true" />
+                                  <span className="truncate">
+                                    {lang === 'hi' ? 'चेहरा लॉक' : 'Face locked'}
+                                  </span>
+                                </div>
+                                <div className="inline-flex items-center justify-center gap-1.5 text-ink">
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-maroon shrink-0" aria-hidden="true" />
+                                  <span className="truncate tabular-nums">
+                                    {lang === 'hi'
+                                      ? `${activePhotoCount.toLocaleString()} फ़ोटो स्कैन`
+                                      : `Scanning ${activePhotoCount.toLocaleString()}`}
+                                  </span>
+                                </div>
+                                <div className="inline-flex items-center justify-end gap-1.5 text-muted">
+                                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">
+                                    {lang === 'hi' ? 'सटीक क्रम' : 'Best match order'}
+                                  </span>
+                                </div>
                               </div>
                             </div>
                             <MatchSkeletonGrid />
@@ -1172,8 +1286,8 @@ export function FindYourselfSection({
                                 </h3>
                                 <p className="text-xs text-muted mt-0.5 tabular-nums">
                                   {lang === 'hi'
-                                    ? `दिन ${dayIndex.dayNumber} · सटीकता के क्रम में`
-                                    : `Day ${dayIndex.dayNumber} · Sorted by closest match`}
+                                    ? `दिन ${dayIndex.dayNumber} · ${activePhotoCount.toLocaleString()} फ़ोटो में से खोजी गई · आशीष मेहर AI`
+                                    : `Day ${dayIndex.dayNumber} · Searched ${activePhotoCount.toLocaleString()} photos · Face Recognition by Ashish Mehar`}
                                 </p>
                               </div>
 
@@ -1259,6 +1373,26 @@ export function FindYourselfSection({
                       )}
                     </>
                   )}
+
+                  <div className="pt-4 border-t border-linen/80 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-muted">
+                    <p className="inline-flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-maroon/75 shrink-0" aria-hidden="true" />
+                      <span>
+                        {lang === 'hi'
+                          ? 'फ़ेस रिकॉग्निशन सिस्टम: '
+                          : 'Face Recognition System built by '}
+                        <strong className="font-semibold text-ink">
+                          {lang === 'hi' ? 'आशीष मेहर (Ashish AI Bot)' : 'Ashish Mehar (Ashish AI Bot)'}
+                        </strong>
+                      </span>
+                    </p>
+                    <a
+                      href="mailto:me@ashishmehar.in"
+                      className="font-semibold text-maroon hover:text-maroon-deep transition-colors"
+                    >
+                      me@ashishmehar.in
+                    </a>
+                  </div>
                 </div>
               )}
             </div>
