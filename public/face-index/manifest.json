@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-24T15:10:30.066Z",
+  "updatedAt": "2026-12-24T23:16:00.013Z",
   "days": [
     {
       "dayNumber": 1,
@@ -69,6 +69,18 @@
       "model": "arcface-buffalo-sc",
       "driveFolderUrl": "https://drive.google.com/drive/folders/1_GMhZGwPS4nfB01RBhkKy8A2vFx3X4A-?usp=sharing",
       "updatedAt": "2026-12-24T15:10:30.066Z"
+    },
+    {
+      "dayNumber": 7,
+      "labelHi": "दिन 7",
+      "labelEn": "Day 7",
+      "dateLabel": "",
+      "photoCount": 1249,
+      "faceCount": 11131,
+      "indexUrl": "/face-index/day-7.json",
+      "model": "arcface-buffalo-sc",
+      "driveFolderUrl": "https://drive.google.com/drive/folders/1A1I8pkU68TVvcnSgpsws6_3iKikiW-nk?usp=sharing",
+      "updatedAt": "2026-12-24T23:16:00.013Z"
     }
   ]
 }
