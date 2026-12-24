@@ -118,6 +118,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightEn: 'Voice of Raipur · Shubham Shikshan & Kala Sansthan · Rajasthani Samaj · Best out Waste Craft & Aarti Thali Decoration',
     driveUrl: 'https://drive.google.com/drive/folders/1_GMhZGwPS4nfB01RBhkKy8A2vFx3X4A-?usp=sharing',
   },
+  {
+    id: 'day-7',
+    dayNumber: 7,
+    titleHi: 'दिन 7 — तरंग बैंड एवं जसगीत प्रतियोगिता',
+    titleEn: 'Day 7 — Tarang Band & Jasgeet Contest',
+    dateLabel: '24/12/2026',
+    dayNameHi: 'गुरुवार',
+    dayNameEn: 'Thursday',
+    highlightHi: 'रूद्र नृत्य संगीत कला निकेतन · तरंग बैंड (GGU बिलासपुर) · केरला समाज · निबंध, गुलदस्ता एवं जसगीत प्रतियोगिता · कुटुंब प्रबोधन',
+    highlightEn: 'Rudra Nritya Sangeet Kala Niketan · Tarang Band (GGU Bilaspur) · Kerala Samaj · Essay, Bouquet & Jasgeet Contests · Kutumb Prabodhan',
+    driveUrl: 'https://drive.google.com/drive/folders/1A1I8pkU68TVvcnSgpsws6_3iKikiW-nk?usp=sharing',
+  },
 ];
 
 /*
