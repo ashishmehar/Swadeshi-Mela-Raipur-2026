@@ -51,9 +51,9 @@ const TOPICS: TopicOption[] = [
     subjectHi: 'स्वदेशी मेला रायपुर 2026 — सुझाव एवं फ़ीडबैक',
     subjectEn: 'Swadeshi Mela Raipur 2026 — Feedback & Highlights',
     placeholderHi:
-      'आगामी दिनों के लिए कोई सुझाव, मुख्य झलकियाँ या वेबसाइट के बारे में अपना अनुभव साझा करें...',
+      'मेले से जुड़ी अपनी यादें, सुझाव या वेबसाइट के बारे में अपना अनुभव साझा करें...',
     placeholderEn:
-      'Share highlights for upcoming days, ideas, or feedback on the website...',
+      'Share your memories, feedback on the portal, or ideas for next year...',
     icon: MessageSquare,
   },
 ];
@@ -163,8 +163,8 @@ export function FeedbackSection({ lang }: { lang: Language }) {
                 </div>
                 <p className="mt-3 text-xs sm:text-sm text-muted max-w-2xl mx-auto leading-relaxed">
                   {lang === 'hi'
-                    ? 'कोई फ़ोटो छूट गई हो, नाम या जानकारी में सुधार करवाना हो, या आगामी दिनों के लिए सुझाव देना हो — नीचे विवरण चुनकर सीधे ईमेल भेजें।'
-                    : 'Missing a photo, spotted a wrong tag or date, or want to suggest highlights for upcoming days? Pick a topic below to open a pre-filled email.'}
+                    ? 'कोई फ़ोटो छूट गई हो, नाम या जानकारी में सुधार करवाना हो, या मेले का अपना अनुभव साझा करना हो — नीचे विवरण चुनकर सीधे ईमेल भेजें।'
+                    : 'Missing a photo, spotted a correction, or want to share memories from the festival? Pick a topic below to open a pre-filled email.'}
                 </p>
               </div>
 

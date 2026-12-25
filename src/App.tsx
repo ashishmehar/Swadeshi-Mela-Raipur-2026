@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BilaspurSection } from './components/BilaspurSection';
+import { ClosingThanksSection } from './components/ClosingThanksSection';
 import { CompetitionsSection } from './components/CompetitionsSection';
 import { CulturalSection } from './components/CulturalSection';
 import { DailyPhotosSection } from './components/DailyPhotosSection';
@@ -59,8 +60,8 @@ export default function App() {
     } else {
       document.title =
         lang === 'hi'
-          ? 'स्वदेशी मेला रायपुर 2026 – दैनिक फ़ोटो एवं कार्यक्रम'
-          : 'Swadeshi Mela Raipur 2026 – Daily Photos, Dates & Schedule';
+          ? 'स्वदेशी मेला रायपुर 2026 – स्मृतियाँ एवं संपूर्ण फ़ोटो आर्काइव'
+          : 'Swadeshi Mela Raipur 2026 – Thank You & Complete Photo Archive';
     }
   }, [edition, lang]);
 
@@ -93,6 +94,12 @@ export default function App() {
               liveAlbumCount={liveAlbumCount}
               onSelectEdition={setEdition}
               onToggleLanguage={setLang}
+              onOpenFindYourself={handleOpenFindYourself}
+            />
+            <ClosingThanksSection
+              lang={lang}
+              totalAlbums={albums.length}
+              liveAlbumCount={liveAlbumCount}
               onOpenFindYourself={handleOpenFindYourself}
             />
             <DailyPhotosSection lang={lang} albums={albums} />
@@ -131,8 +138,8 @@ export default function App() {
                 </p>
                 <p className="mt-1 text-xs text-ivory/80 tabular-nums">
                   {lang === 'hi'
-                    ? `${RAIPUR_META.organizerHi} · ${RAIPUR_META.dateRangeHi}`
-                    : `${RAIPUR_META.organizerEn} · ${RAIPUR_META.dateRangeEn}`}
+                    ? `${RAIPUR_META.organizerHi} · ${RAIPUR_META.dateRangeHi} · सफलतापूर्वक संपन्न`
+                    : `${RAIPUR_META.organizerEn} · ${RAIPUR_META.dateRangeEn} · Memories Archive`}
                 </p>
               </div>
 
@@ -149,7 +156,7 @@ export default function App() {
                   }}
                   className="hover:text-ivory underline underline-offset-4 cursor-pointer"
                 >
-                  {lang === 'hi' ? 'दैनिक फ़ोटो गैलरी' : 'Daily Photos'}
+                  {lang === 'hi' ? 'संपूर्ण फ़ोटो आर्काइव' : 'Photo Archive'}
                 </button>
                 <button
                   type="button"

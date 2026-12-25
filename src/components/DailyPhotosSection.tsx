@@ -56,18 +56,18 @@ export function DailyPhotosSection({ lang, albums }: DailyPhotosSectionProps) {
               <div className="text-center md:text-left">
                 <p className="text-xs font-semibold text-brass tracking-wide">
                   {lang === 'hi'
-                    ? 'स्वदेशी मेला — रायपुर 2026'
-                    : 'Swadeshi Mela — Raipur 2026'}
+                    ? 'स्वदेशी मेला — रायपुर 2026 · समापन स्मृतियाँ'
+                    : 'Swadeshi Mela — Raipur 2026 · Complete Archive'}
                 </p>
                 <div className="mt-2">
                   <RibbonBanner size="md">
-                    {lang === 'hi' ? 'दैनिक मेला फ़ोटो गैलरी' : 'Daily Mela Photo Gallery'}
+                    {lang === 'hi' ? 'संपूर्ण 8-दिवसीय फ़ोटो आर्काइव' : 'Complete 8-Day Photo Archive'}
                   </RibbonBanner>
                 </div>
                 <p className="mt-3 text-xs sm:text-sm text-muted max-w-2xl mx-auto md:mx-0 leading-relaxed">
                   {lang === 'hi'
-                    ? 'मेले की तस्वीरें देखने एवं डाउनलोड करने के लिए नीचे दिए गए बटन पर टैप करें।'
-                    : 'Tap the button below to open the photo album on Google Drive and download photos.'}
+                    ? 'मेले के सभी 8 दिनों (18–25 दिसंबर 2026) की तस्वीरें अब एक ही जगह सुरक्षित हैं। किसी भी दिन के Google Drive एल्बम को खोलकर फ़ोटो देखें एवं डाउनलोड करें।'
+                    : 'All 8 days (18–25 Dec 2026) are now archived in one place. Tap any day to open its Google Drive album and download photos.'}
                 </p>
               </div>
 

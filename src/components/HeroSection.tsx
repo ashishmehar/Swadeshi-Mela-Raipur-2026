@@ -30,25 +30,25 @@ const QUICK_LINKS = [
 ];
 
 const MARQUEE_HI = [
-  '18–25 दिसंबर 2026',
-  'निःशुल्क प्रवेश',
-  'साइंस कॉलेज मैदान, रायपुर',
-  'वॉयस ऑफ रायपुर · 23 दिसंबर',
-  'स्टार नाईट एवं लोकमंच',
-  '17 प्रतियोगिताएँ · सभी वर्ग',
+  'सफलतापूर्वक संपन्न · 18–25 दिसंबर 2026',
+  'हृदय से धन्यवाद रायपुर!',
+  'सभी 8 दिनों के फ़ोटो एल्बम उपलब्ध',
+  'Ashish AI Bot से अपनी फ़ोटो खोजें',
+  '17 प्रतियोगिताएँ एवं वॉयस ऑफ रायपुर',
   '7 प्रांतीय समाज समागम',
-  'दैनिक Google Drive फ़ोटो',
+  'साइंस कॉलेज मैदान, रायपुर',
+  'फिर मिलेंगे स्वदेशी मेला 2027 में',
 ];
 
 const MARQUEE_EN = [
-  '18–25 Dec 2026',
-  'Free Entry',
-  'Science College Ground, Raipur',
-  'Voice of Raipur · 23 Dec',
-  'Star Night & Lokmanch',
-  '17 Competitions · All Ages',
+  'Successfully Concluded · 18–25 Dec 2026',
+  'Heartfelt Thank You, Raipur!',
+  'All 8 Daily Photo Albums Live',
+  'Find Yourself with Ashish AI Bot',
+  '17 Competitions & Voice of Raipur',
   '7 Provincial Gatherings',
-  'Daily Google Drive Photos',
+  'Science College Ground, Raipur',
+  'See You at Swadeshi Mela 2027',
 ];
 
 export function HeroSection({
@@ -77,15 +77,15 @@ export function HeroSection({
       value: RAIPUR_CULTURAL_EVENINGS.length,
       labelHi: 'फ़ोटो एल्बम',
       labelEn: 'Photo Albums',
-      detailHi: liveAlbumCount > 0 ? `${liveAlbumCount} उपलब्ध` : '18–25 दिसंबर',
-      detailEn: liveAlbumCount > 0 ? `${liveAlbumCount} live` : 'Dec 18–25',
+      detailHi: liveAlbumCount > 0 ? `सभी ${liveAlbumCount} उपलब्ध` : '18–25 दिसंबर',
+      detailEn: liveAlbumCount > 0 ? `All ${liveAlbumCount} live` : 'Dec 18–25',
     },
     {
       value: RAIPUR_COMPETITIONS.length,
       labelHi: 'प्रतियोगिताएँ',
       labelEn: 'Competitions',
-      detailHi: 'सभी वर्ग',
-      detailEn: 'All ages',
+      detailHi: 'सफलतापूर्वक संपन्न',
+      detailEn: 'Concluded',
     },
     {
       value: RAIPUR_PROVINCIAL_GATHERINGS.length,
@@ -195,23 +195,23 @@ export function HeroSection({
                     style={{ animationDelay: '50ms' }}
                   >
                     {lang === 'hi'
-                      ? `${RAIPUR_META.organizerHi} · “${RAIPUR_META.themeHi}”`
-                      : `${RAIPUR_META.organizerEn} · “${RAIPUR_META.themeEn}”`}
+                      ? `सफलतापूर्वक संपन्न · ${RAIPUR_META.organizerHi}`
+                      : `Successfully Concluded · ${RAIPUR_META.organizerEn}`}
                   </p>
 
                   <h1
-                    className="hero-stagger mt-2.5 sm:mt-4 font-display font-extrabold text-[34px] sm:text-5xl lg:text-6xl leading-[1.15] text-ivory [text-shadow:0_2px_18px_rgba(38,5,5,0.78)]"
+                    className="hero-stagger mt-2.5 sm:mt-4 font-display font-extrabold text-[32px] sm:text-5xl lg:text-6xl leading-[1.15] text-ivory [text-wrap:balance] [text-shadow:0_2px_18px_rgba(38,5,5,0.78)]"
                     style={{ animationDelay: '120ms' }}
                   >
                     {lang === 'hi' ? (
                       <>
-                        स्वदेशी मेला —{' '}
-                        <span className="text-gold">रायपुर 2026</span>
+                        धन्यवाद रायपुर —{' '}
+                        <span className="text-gold">स्वदेशी मेला 2026</span>
                       </>
                     ) : (
                       <>
-                        Swadeshi Mela —{' '}
-                        <span className="text-gold">Raipur 2026</span>
+                        Thank You, Raipur —{' '}
+                        <span className="text-gold">Swadeshi Mela 2026</span>
                       </>
                     )}
                   </h1>
@@ -221,11 +221,11 @@ export function HeroSection({
                     style={{ animationDelay: '190ms' }}
                   >
                     {lang === 'hi'
-                      ? 'प्रतिदिन की मेला झलकियाँ एवं फ़ोटो एल्बम एक ही जगह। साथ ही आठ दिवसीय सांस्कृतिक संध्या, 17 प्रतियोगिताएँ और आमंत्रित अतिथियों की संपूर्ण सूची।'
-                      : 'Daily Swadeshi Mela photo albums in one place—plus the full 8-day cultural schedule, 17 competitions including Voice of Raipur, and invited dignitaries.'}
+                      ? 'आठ अविस्मरणीय दिवस अब स्मृतियों एवं फ़ोटो आर्काइव के रूप में सुरक्षित हैं। सभी 8 दिनों के Google Drive एल्बम देखें, Ashish AI Bot से अपनी फ़ोटो खोजें और सांस्कृतिक कार्यक्रमों की झलकियाँ फिर से संजोएँ।'
+                      : 'Eight unforgettable days are now preserved as a memories archive. Browse all 8 daily Google Drive albums, find your portraits with Ashish AI Bot, and revisit every cultural evening and competition.'}
                   </p>
 
-                  {/* Bold High-Contrast Venue, Dates & Free Entry Info Block */}
+                  {/* Bold High-Contrast Concluded Venue & Dates Block */}
                   <div
                     className="hero-stagger mt-4 pt-3.5 border-t border-ivory/20 grid sm:grid-cols-2 gap-2.5 text-xs sm:text-sm font-semibold text-ivory [text-shadow:0_2px_10px_rgba(38,5,5,0.92)]"
                     style={{ animationDelay: '260ms' }}
@@ -234,16 +234,16 @@ export function HeroSection({
                       <Calendar className="w-4 h-4 text-gold shrink-0 mt-0.5" />
                       <span>
                         {lang === 'hi'
-                          ? `${RAIPUR_META.dateRangeHi} · ${RAIPUR_META.timingHi}`
-                          : `${RAIPUR_META.dateRangeEn} · ${RAIPUR_META.timingEn}`}
+                          ? `${RAIPUR_META.dateRangeHi} · 8 दिवसीय आयोजन संपन्न`
+                          : `${RAIPUR_META.dateRangeEn} · 8-Day Festival Concluded`}
                       </span>
                     </p>
                     <p className="flex items-start gap-2">
                       <MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" />
                       <span>
                         {lang === 'hi'
-                          ? `${RAIPUR_META.venueHi} · ${RAIPUR_META.entryHi}`
-                          : `${RAIPUR_META.venueEn} · ${RAIPUR_META.entryEn}`}
+                          ? `${RAIPUR_META.venueHi} · स्मृति आर्काइव`
+                          : `${RAIPUR_META.venueEn} · Memories Archive`}
                       </span>
                     </p>
                   </div>
@@ -263,7 +263,7 @@ export function HeroSection({
                     }
                     className="btn-gold-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-3 min-h-[48px] text-sm font-extrabold text-[#3A0C0C] bg-gold hover:bg-[#F7C95F] active:scale-[0.98] transition-all duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer shadow-md"
                   >
-                    {lang === 'hi' ? 'दैनिक फ़ोटो गैलरी देखें' : 'View Daily Photo Albums'}
+                    {lang === 'hi' ? 'सभी 8 दिनों के एल्बम देखें' : 'Browse All 8 Day Albums'}
                     <ArrowDownRight className="w-4 h-4 shrink-0" />
                   </button>
 
@@ -273,7 +273,7 @@ export function HeroSection({
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-3 min-h-[48px] text-sm font-extrabold text-ivory bg-black/30 hover:bg-ivory hover:text-maroon border-2 border-gold/80 active:scale-[0.98] transition-all duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer shadow-md"
                   >
                     <ScanFace className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    {lang === 'hi' ? 'अपनी फ़ोटो खोजना शुरू करें' : 'Find Yourself'}
+                    {lang === 'hi' ? 'अपनी फ़ोटो खोजें' : 'Find Yourself'}
                   </button>
                 </div>
 
@@ -315,11 +315,13 @@ export function HeroSection({
                 </button>
 
                 <p className="hidden sm:block mt-8 pt-5 border-t border-ivory/20 font-display font-bold text-xl text-gold">
-                  {lang === 'hi' ? RAIPUR_META.invitationHi : RAIPUR_META.invitationEn}
+                  {lang === 'hi'
+                    ? 'आप सभी आगंतुकों, कलाकारों एवं स्वयंसेवकों का हृदय से आभार'
+                    : 'Heartfelt gratitude to every visitor, artist & volunteer'}
                   <span className="font-sans text-sm font-medium text-ivory/80 ml-3">
                     {lang === 'hi'
-                      ? '— स्वागत समिति एवं मेला संयोजक मंडल, रायपुर'
-                      : '— Reception & Organizing Committee, Raipur'}
+                      ? '— फिर मिलेंगे, स्वदेशी मेला रायपुर 2027'
+                      : '— See you next year, Swadeshi Mela Raipur 2027'}
                   </span>
                 </p>
               </div>

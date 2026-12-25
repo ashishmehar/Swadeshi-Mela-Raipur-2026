@@ -19,7 +19,7 @@ const NAV_ITEMS = [
   { id: 'guests', labelHi: 'अतिथिगण', labelEn: 'Guests' },
 ];
 
-export function Header({ lang, edition, day1DriveUrl, onSelectEdition }: HeaderProps) {
+export function Header({ lang, edition, day1DriveUrl: _day1DriveUrl, onSelectEdition }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeId, setActiveId] = useState<string>('');
 
@@ -125,24 +125,13 @@ export function Header({ lang, edition, day1DriveUrl, onSelectEdition }: HeaderP
 
         {/* Zone 3: 1 primary action + mobile menu button */}
         <div className="flex items-center gap-3 shrink-0">
-          {day1DriveUrl ? (
-            <a
-              href={day1DriveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-ivory bg-maroon hover:bg-maroon-deep transition-colors duration-150 rounded-sm whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon"
-            >
-              {lang === 'hi' ? 'दिन 1 फ़ोटो' : 'Day 1 Photos'}
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleNavClick('photos')}
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-ivory bg-maroon hover:bg-maroon-deep transition-colors duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon"
-            >
-              {lang === 'hi' ? 'दैनिक फ़ोटो' : 'Daily Photos'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => handleNavClick('photos')}
+            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-ivory bg-maroon hover:bg-maroon-deep transition-colors duration-150 rounded-sm whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon"
+          >
+            {lang === 'hi' ? 'सभी 8 एल्बम' : 'All 8 Albums'}
+          </button>
 
           <button
             type="button"
@@ -169,24 +158,13 @@ export function Header({ lang, edition, day1DriveUrl, onSelectEdition }: HeaderP
                 {lang === 'hi' ? item.labelHi : item.labelEn}
               </button>
             ))}
-            {day1DriveUrl ? (
-              <a
-                href={day1DriveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 py-2.5 px-4 text-center text-sm font-semibold text-ivory bg-maroon hover:bg-maroon-deep rounded-sm"
-              >
-                {lang === 'hi' ? 'दिन 1 फ़ोटो (Google Drive)' : 'Day 1 Photos (Drive)'}
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleNavClick('photos')}
-                className="mt-2 py-2.5 px-4 text-center text-sm font-semibold text-ivory bg-maroon hover:bg-maroon-deep rounded-sm cursor-pointer"
-              >
-                {lang === 'hi' ? 'दैनिक मेला फ़ोटो देखें' : 'View Daily Mela Photos'}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => handleNavClick('photos')}
+              className="mt-2 py-2.5 px-4 text-center text-sm font-semibold text-ivory bg-maroon hover:bg-maroon-deep rounded-sm cursor-pointer"
+            >
+              {lang === 'hi' ? 'सभी 8 दिनों के फ़ोटो एल्बम देखें' : 'Browse All 8 Day Albums'}
+            </button>
           </nav>
         </div>
       )}
