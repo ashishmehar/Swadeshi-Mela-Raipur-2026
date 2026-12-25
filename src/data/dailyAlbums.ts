@@ -130,6 +130,18 @@ export const INITIAL_DAILY_ALBUMS: DailyAlbum[] = [
     highlightEn: 'Rudra Nritya Sangeet Kala Niketan · Tarang Band (GGU Bilaspur) · Kerala Samaj · Essay, Bouquet & Jasgeet Contests · Kutumb Prabodhan',
     driveUrl: 'https://drive.google.com/drive/folders/1A1I8pkU68TVvcnSgpsws6_3iKikiW-nk?usp=sharing',
   },
+  {
+    id: 'day-8',
+    dayNumber: 8,
+    titleHi: 'दिन 8 — समापन संध्या: सूफी गायन एवं भजन जैमिंग',
+    titleEn: 'Day 8 — Finale: Sufi Singing & Bhajan Jamming',
+    dateLabel: '25/12/2026',
+    dayNameHi: 'शुक्रवार',
+    dayNameEn: 'Friday',
+    highlightHi: 'सूफी गायन (श्री अंकित निर्मलकर) · भजन जैमिंग (श्री प्रशांत नीरज ठाकर) · आंध्रा समाज · समापन संध्या',
+    highlightEn: 'Sufi Singing (Ankit Nirmalkar) · Bhajan Jamming (Prashant Neeraj Thakar) · Andhra Samaj · Closing Evening',
+    driveUrl: 'https://drive.google.com/drive/folders/16M1qrSb3F9b2M1Qedc94HYpw4d-CDUhi?usp=sharing',
+  },
 ];
 
 /*
